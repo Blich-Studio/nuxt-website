@@ -30,6 +30,8 @@ module "nuxt_website" {
   container_image = var.container_image
   port            = 3000
 
+  health_check_path = "/healthz"
+
   cpu_limit    = "1"
   memory_limit = "512Mi"
 
@@ -48,8 +50,8 @@ module "nuxt_website" {
   allow_public_access   = true
 
   environment_variables = {
-    NODE_ENV            = "production"
-    NUXT_PUBLIC_API_URL = "https://api.blichstudio.com"
+    NODE_ENV     = "production"
+    NUXT_API_URL = "https://api.blichstudio.com"
   }
 
   labels = { service = "website" }
