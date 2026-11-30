@@ -19,6 +19,8 @@
     "vue-router": "^4.6.4"
   },
   "devDependencies": {
+    "@iconify-json/lucide": "^1.2.162",
+    "@iconify-json/simple-icons": "^1.2.105",
     "@nuxt/icon": "^2.1.1",
     "@types/node": "24.10.1",
     "@types/sanitize-html": "^2.16.1",

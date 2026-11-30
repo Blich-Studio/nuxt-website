@@ -8,8 +8,7 @@ export default defineNuxtConfig({
   css: ['~/assets/styles/main.scss'],
 
   icon: {
-    // Use Lucide icons (same as original Next.js site)
-    serverBundle: 'remote',
+    serverBundle: { collections: ['lucide', 'simple-icons'] },
   },
 
   app: {
