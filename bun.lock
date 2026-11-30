@@ -12,6 +12,8 @@
         "vue-router": "^4.6.4",
       },
       "devDependencies": {
+        "@iconify-json/lucide": "^1.2.162",
+        "@iconify-json/simple-icons": "^1.2.105",
         "@nuxt/icon": "^2.1.1",
         "@types/node": "24.10.1",
         "@types/sanitize-html": "^2.16.1",
@@ -146,6 +148,10 @@
     "@esbuild/win32-ia32": ["@esbuild/win32-ia32@0.27.2", "", { "os": "win32", "cpu": "ia32" }, "sha512-Iuws0kxo4yusk7sw70Xa2E2imZU5HoixzxfGCdxwBdhiDgt9vX9VUCBhqcwY7/uh//78A1hMkkROMJq9l27oLQ=="],
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.27.2", "", { "os": "win32", "cpu": "x64" }, "sha512-sRdU18mcKf7F+YgheI/zGf5alZatMUTKj/jNS6l744f9u3WFu4v7twcUI9vu4mknF4Y9aDlblIie0IM+5xxaqQ=="],
+
+    "@iconify-json/lucide": ["@iconify-json/lucide@1.2.162", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-j3aI5VOvgf/qzKHDG8/UVnQSl9Id6FhZ/PoN8DpYAiRQwUM7r3z69lJCpniRivsz1LAoWYJVI5OIBmw9GmHNrQ=="],
+
+    "@iconify-json/simple-icons": ["@iconify-json/simple-icons@1.2.105", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-HREIGvLmk33bCRtvFk4wFScBmiv1SkcQ0ofU3lyGq2NTWgDiT9rkxMd4NtldpgHtvnLPs1Aikzf1gJC2hQeDLA=="],
 
     "@iconify/collections": ["@iconify/collections@1.0.631", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-n54Bocfg8MFcZI5v4kioXClQhSsSVscWmSk07pb21vt2VBfMa/Q1AB/uzE9A1P08pqFEhKbjx2+OaHsPgjHyzg=="],
 
