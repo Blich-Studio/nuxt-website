@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { error, refresh } = useCatalog()
+usePageAccent()
 if (import.meta.server) {
   const event = useRequestEvent()
   if (event) {
@@ -10,9 +11,10 @@ if (import.meta.server) {
 </script>
 <template>
   <div>
-    <a href="#main-content" class="sr-only">Skip to main content</a>
+    <NuxtRouteAnnouncer />
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <Navigation />
-    <main id="main-content">
+    <main id="main-content" tabindex="-1">
       <div v-if="error" class="layout-shell notice" role="alert">
         <p>Content is temporarily unavailable.</p>
         <button type="button" class="quiet-button" @click="refresh()">Try again</button>

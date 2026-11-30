@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const route = useRoute()
+const letterColor = useRandomLetterColor()
 const { data } = useCatalog()
 const settings = computed(() => data.value?.settings)
 const open = ref(false)
@@ -23,9 +24,16 @@ function closeMenu() {
 <template>
   <header class="site-header" @keydown.esc="closeMenu">
     <div class="layout-shell nav-bar">
-      <NuxtLink v-if="settings" to="/" class="wordmark">
+      <NuxtLink v-if="settings" to="/" class="wordmark" :aria-label="settings.name">
         <img v-if="editorialMedia(settings.logo?.url)" :src="editorialMedia(settings.logo?.url)" :alt="settings.logo?.alt" width="40" height="40" />
-        {{ settings.name }}<span class="brand-star" aria-hidden="true">✱</span>
+        <span class="wordmark-letters" aria-hidden="true">
+          <span
+            v-for="(letter, index) in Array.from(settings.name)"
+            :key="index"
+            :style="{ color: letterColor(route.path + ':' + index) }"
+          >{{ letter }}</span>
+        </span>
+        <span class="brand-star" aria-hidden="true">✱</span>
       </NuxtLink>
       <nav
         id="site-navigation"
@@ -87,6 +95,7 @@ function closeMenu() {
   align-self: end;
   margin: 0 0 0.4rem 0.25rem;
 }
+.wordmark-letters { white-space: pre-wrap; }
 .brand-star {
   color: var(--primary);
   font-size: 2.1rem;
