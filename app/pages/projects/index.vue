@@ -32,10 +32,12 @@ function pageLink(page: number) {
     <form v-if="data?.projects.length" action="/projects" class="listing-filters listing-toolbar" method="get">
       <label class="listing-search">Search projects<input type="search" name="search" :value="search" maxlength="200" /></label>
       <label>Project type
-        <select name="type" :value="type">
-          <option value="">All work</option>
-          <option v-for="item in types" :key="item" :value="item">{{ item }}</option>
-        </select>
+        <span class="listing-select">
+          <select name="type" :value="type">
+            <option value="">All work</option>
+            <option v-for="item in types" :key="item" :value="item">{{ item }}</option>
+          </select>
+        </span>
       </label>
       <div class="listing-actions">
         <button class="studio-button">Search</button>

@@ -48,10 +48,12 @@ const seriesWithCounts = computed(() => {
         <input v-if="category" type="hidden" name="category" :value="category.slug" />
         <label class="listing-search">Search articles<input type="search" name="search" :value="search" maxlength="200" /></label>
         <label v-if="data?.tags.length">Tag
-          <select name="tag" :value="tag?.slug || ''">
-            <option value="">All tags</option>
-            <option v-for="item in data.tags" :key="item.id" :value="item.slug">{{ item.name }}</option>
-          </select>
+          <span class="listing-select">
+            <select name="tag" :value="tag?.slug || ''">
+              <option value="">All tags</option>
+              <option v-for="item in data.tags" :key="item.id" :value="item.slug">{{ item.name }}</option>
+            </select>
+          </span>
         </label>
         <div class="listing-actions">
           <button class="studio-button">Search</button>
