@@ -11,9 +11,9 @@ const cover = computed(() => props.article.cover || (props.article.cover_image_u
 </script>
 <template>
   <article class="note-card" :class="{ 'note-card--compact': compact, 'note-card--featured': featured }">
-    <NuxtLink v-if="cover && editorialMedia(cover.url)" class="note-card-cover" :to="articlePath" :aria-label="article.title" tabindex="-1">
+    <a v-if="cover && editorialMedia(cover.url)" class="note-card-cover" :href="articlePath" :aria-label="article.title">
       <img :src="editorialMedia(cover.url)" :alt="cover.alt" loading="lazy" decoding="async" />
-    </NuxtLink>
+    </a>
     <p v-if="cover?.caption && !compact" class="note-card-caption">{{ cover.caption }}</p>
     <div class="note-card-copy">
       <p v-if="featured || category || article.published_at" class="eyebrow">
