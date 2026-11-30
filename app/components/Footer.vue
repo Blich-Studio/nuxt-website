@@ -1,91 +1,31 @@
 <script setup lang="ts">
-const { user, signOut, showAuthModal } = useAuth()
+const { data } = useCatalog()
+const settings = computed(() => data.value?.settings)
 </script>
 <template>
   <footer class="site-footer">
     <div class="layout-shell">
       <div class="footer-top">
-        <div>
-          <p class="eyebrow">KEEP IN TOUCH</p>
-          <h2>
-            More from the<br /><span class="text-accent">workbench.</span>
-          </h2>
-          <p>
-            New builds, development notes, and things learned along the way.
-          </p>
+        <div v-if="settings?.footer_title || settings?.footer_description || settings?.tagline">
+          <p v-if="settings.tagline" class="eyebrow">{{ settings.tagline }}</p>
+          <h2 v-if="settings.footer_title">{{ settings.footer_title }}</h2>
+          <p v-if="settings.footer_description">{{ settings.footer_description }}</p>
         </div>
         <div class="footer-follow">
-          <a class="studio-button" href="/feed.xml"
-            >Follow via RSS <span aria-hidden="true">↗</span></a
-          ><a
-            class="text-link"
-            href="https://www.youtube.com/@blichstudio.prague"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Watch on YouTube ↗</a
-          ><a
-            class="text-link"
-            href="https://github.com/Blich-Studio"
-            target="_blank"
-            rel="noopener noreferrer"
-            >Explore the code ↗</a
-          >
+          <a class="studio-button" href="/feed.xml">RSS</a>
+          <a v-for="link in settings?.links" :key="link.url" :href="editorialMedia(link.url)" class="text-link">{{ link.label }}</a>
         </div>
       </div>
       <div class="footer-bottom">
-        <NuxtLink to="/">© {{ new Date().getFullYear() }} Blich Studio</NuxtLink
-        ><NuxtLink to="/contact">Contact & links</NuxtLink
-        ><button
-          type="button"
-          class="quiet-button"
-          @click="user?.userId ? signOut() : showAuthModal()"
-        >
-          {{ user?.userId ? 'Sign out' : 'Sign in to comment' }}
-        </button>
+        <NuxtLink v-if="settings" to="/">© {{ new Date().getFullYear() }} {{ settings.name }}</NuxtLink>
+        <NuxtLink to="/contact">Contact &amp; links</NuxtLink>
       </div>
     </div>
   </footer>
 </template>
 <style scoped>
-.site-footer {
-  border-top: 1px solid var(--border);
-  margin-top: 4rem;
-}
-.footer-top {
-  display: flex;
-  justify-content: space-between;
-  gap: 3rem;
-  padding: 4rem 0;
-}
-h2 {
-  font-size: clamp(2.5rem, 5vw, 4.5rem);
-  letter-spacing: -0.055em;
-}
-p:not(.eyebrow) {
-  max-width: 30rem;
-  color: var(--muted-foreground);
-}
-.footer-follow {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 1rem;
-  justify-content: center;
-}
-.footer-bottom {
-  border-top: 1px solid var(--border);
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.8rem 0;
-  font-size: 0.8rem;
-  color: var(--muted-foreground);
-  flex-wrap: wrap;
-}
-@media (max-width: 640px) {
-  .footer-top {
-    flex-direction: column;
-    gap: 1rem;
-  }
-}
+.site-footer { border-top: 1px solid var(--border); margin-top: 4rem; padding: 2rem 0; }
+.footer-top, .footer-bottom, .footer-follow { display: flex; flex-wrap: wrap; gap: 1rem; align-items: baseline; }
+.footer-top { justify-content: space-between; }
+.footer-bottom { margin-top: 2rem; }
 </style>
