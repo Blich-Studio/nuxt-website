@@ -14,10 +14,8 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: 'Blich Studio | Independent games & open workshop',
       meta: [
         { name: 'theme-color', content: '#161914' },
-        { property: 'og:site_name', content: 'Blich Studio' },
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/icon.svg' },
@@ -25,7 +23,6 @@ export default defineNuxtConfig({
         {
           rel: 'alternate',
           type: 'application/rss+xml',
-          title: 'Blich Studio Workshop',
           href: '/feed.xml',
         },
         // Google Fonts
@@ -46,12 +43,18 @@ export default defineNuxtConfig({
     },
   },
 
+  routeRules: {
+    '/play': { redirect: { to: '/projects', statusCode: 301 } },
+    '/motion': { redirect: { to: '/projects', statusCode: 301 } },
+    '/sound': { redirect: { to: '/projects', statusCode: 301 } },
+    '/party': { redirect: { to: '/contact', statusCode: 301 } },
+  },
   runtimeConfig: {
     // Server-side only (used by proxy)
     apiUrl: process.env.NUXT_API_URL || process.env.NUXT_PUBLIC_API_URL || '',
     public: {
       // Client-side accessible
-      apiUrl: process.env.NUXT_PUBLIC_API_URL || '',
+      siteOrigin: process.env.NUXT_PUBLIC_SITE_ORIGIN || 'https://blichstudio.com',
     },
   },
 })

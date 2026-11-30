@@ -389,6 +389,17 @@ textarea {
   }
 }
 
+.reading-copy pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 1rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+.reading-copy { min-width: 0; overflow-wrap: anywhere; }
+.reading-copy img { max-width: 100%; height: auto; }
+.reading-copy table { display: block; max-width: 100%; overflow-x: auto; }
+
 /* Hover and keyboard focus share the restored secondary accent. */
 .studio-button:hover, .studio-button:focus-visible {
   background: var(--accent-secondary);

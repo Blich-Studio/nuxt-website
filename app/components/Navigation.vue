@@ -1,7 +1,8 @@
 <script setup lang="ts">
 const route = useRoute()
 const letterColor = useRandomLetterColor()
-const { user, loading, signOut, showAuthModal } = useAuth()
+const { data } = useCatalog()
+const settings = computed(() => data.value?.settings)
 const open = ref(false)
 const toggle = ref<HTMLButtonElement>()
 const links = [
@@ -23,10 +24,17 @@ function closeMenu() {
 <template>
   <header class="site-header" @keydown.esc="closeMenu">
     <div class="layout-shell nav-bar">
-      <NuxtLink to="/" class="wordmark" aria-label="Blich Studio home"
-        ><span class="wordmark-letters"><span v-for="(letter, index) in 'BLICH'" :key="index" :style="{ color: letterColor(route.path + ':' + index) }">{{ letter }}</span></span><span class="brand-star" aria-hidden="true">✱</span
-        ><small>STUDIO</small></NuxtLink
-      >
+      <NuxtLink v-if="settings" to="/" class="wordmark" :aria-label="settings.name">
+        <img v-if="editorialMedia(settings.logo?.url)" :src="editorialMedia(settings.logo?.url)" :alt="settings.logo?.alt" width="40" height="40" />
+        <span class="wordmark-letters" aria-hidden="true">
+          <span
+            v-for="(letter, index) in Array.from(settings.name)"
+            :key="index"
+            :style="{ color: letterColor(route.path + ':' + index) }"
+          >{{ letter }}</span>
+        </span>
+        <span class="brand-star" aria-hidden="true">✱</span>
+      </NuxtLink>
       <nav
         id="site-navigation"
         aria-label="Main navigation"
@@ -40,19 +48,10 @@ function closeMenu() {
           >{{ link.label }}</NuxtLink
         >
         <NuxtLink class="nav-contact" to="/contact" :aria-current="route.path === '/contact' ? 'page' : undefined"
-          >Say hello <span aria-hidden="true">↗</span></NuxtLink
+          >Contact</NuxtLink
         >
       </nav>
       <div class="nav-actions">
-        <button
-          type="button"
-          class="nav-sign-in"
-          :disabled="loading"
-          :aria-haspopup="user?.userId ? undefined : 'dialog'"
-          @click="user?.userId ? signOut() : showAuthModal()"
-        >
-          {{ user?.userId ? 'Sign out' : 'Sign in' }}
-        </button>
         <button
           ref="toggle"
           class="menu-toggle"
@@ -96,6 +95,7 @@ function closeMenu() {
   align-self: end;
   margin: 0 0 0.4rem 0.25rem;
 }
+.wordmark-letters { white-space: pre-wrap; }
 .brand-star {
   color: var(--primary);
   font-size: 2.1rem;
@@ -124,24 +124,6 @@ function closeMenu() {
   gap: 1rem;
   flex-shrink: 0;
 }
-.nav-sign-in {
-  padding: 0.65rem 1rem;
-  border: 1px solid var(--primary);
-  border-radius: 0.35rem;
-  background: transparent;
-  color: var(--primary);
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-.nav-sign-in:hover {
-  background: var(--accent-secondary);
-  color: var(--accent-secondary-on);
-  border-color: var(--accent-secondary);
-}
-.nav-sign-in:disabled { opacity: 0.6; cursor: wait; }
 .menu-toggle {
   display: none;
 }
@@ -180,6 +162,5 @@ function closeMenu() {
   .wordmark { font-size: 1.5rem; }
   .wordmark small { display: none; }
   .nav-actions { gap: 0.75rem; }
-  .nav-sign-in { padding: 0.6rem 0.75rem; }
 }
 </style>
