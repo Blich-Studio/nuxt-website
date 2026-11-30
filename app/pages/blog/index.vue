@@ -29,6 +29,11 @@ function categoryLink(slug?: string) {
   return { path: '/blog', query: { category: slug, search: search.value || undefined, tag: tag.value?.slug } }
 }
 const seriesHeading = computed(() => page.value?.sections[0]?.title)
+const seriesWithCounts = computed(() => {
+  const catalog = data.value
+  if (!catalog) return []
+  return catalog.series.map(series => ({ ...series, articleCount: seriesArticles(catalog, series.id).length }))
+})
 </script>
 <template>
   <div class="layout-shell">
@@ -43,10 +48,12 @@ const seriesHeading = computed(() => page.value?.sections[0]?.title)
         <input v-if="category" type="hidden" name="category" :value="category.slug" />
         <label class="listing-search">Search articles<input type="search" name="search" :value="search" maxlength="200" /></label>
         <label v-if="data?.tags.length">Tag
-          <select name="tag" :value="tag?.slug || ''">
-            <option value="">All tags</option>
-            <option v-for="item in data.tags" :key="item.id" :value="item.slug">{{ item.name }}</option>
-          </select>
+          <span class="listing-select">
+            <select name="tag" :value="tag?.slug || ''">
+              <option value="">All tags</option>
+              <option v-for="item in data.tags" :key="item.id" :value="item.slug">{{ item.name }}</option>
+            </select>
+          </span>
         </label>
         <div class="listing-actions">
           <button class="studio-button">Search</button>
@@ -54,7 +61,7 @@ const seriesHeading = computed(() => page.value?.sections[0]?.title)
         </div>
       </form>
     </div>
-    <section v-if="visible.length || featured" class="workshop-articles">
+    <section v-if="visible.length || featured" class="workshop-section">
       <h2>Articles</h2>
       <div class="article-tile-grid">
         <ArticleCard v-if="featured" :article="featured" compact featured />
@@ -67,21 +74,23 @@ const seriesHeading = computed(() => page.value?.sections[0]?.title)
       <span>Page {{ currentPage }}</span>
       <NuxtLink v-if="hasNext" :to="pageLink(currentPage + 1)">Next</NuxtLink>
     </nav>
-    <section v-if="data?.series.length" class="studio-section">
+    <section v-if="seriesWithCounts.length" class="workshop-section workshop-series">
       <h2>{{ seriesHeading || 'Editorial series' }}</h2>
-      <div class="notes-grid">
-        <article v-for="series in data.series" :key="series.id" class="note-card">
-          <div class="note-card-copy">
-            <h3><NuxtLink :to="'/series/' + series.slug">{{ series.name }}</NuxtLink></h3>
-            <p>{{ series.description }}</p>
-            <p>{{ seriesArticles(data, series.id).length }} articles</p>
-          </div>
-        </article>
+      <div class="article-tile-grid">
+        <NuxtLink v-for="series in seriesWithCounts" :key="series.id" class="note-card workshop-series-card" :to="'/series/' + series.slug">
+          <h3>{{ series.name }}</h3>
+          <p>{{ series.description }}</p>
+          <span>{{ series.articleCount }} {{ series.articleCount === 1 ? 'article' : 'articles' }}</span>
+        </NuxtLink>
       </div>
     </section>
   </div>
 </template>
 <style scoped>
-.workshop-articles { padding-top: .5rem; }
-.workshop-articles h2 { margin-bottom: 1rem; }
+.workshop-section { display: grid; gap: 1rem; }
+.workshop-series { margin-top: clamp(2.5rem, 5vw, 4rem); }
+.workshop-series-card { min-height: 0; padding: 1rem; }
+.workshop-series-card h3 { font-size: clamp(1.1rem, 2vw, 1.4rem); }
+.workshop-series-card p { margin: .55rem 0; font-size: .88rem; line-height: 1.45; }
+.workshop-series-card span { color: var(--muted-foreground); font: .72rem/1.5 var(--font-mono); }
 </style>

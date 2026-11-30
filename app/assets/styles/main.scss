@@ -371,6 +371,26 @@ textarea {
   border-radius: 0;
   font: .95rem var(--font-body);
 }
+.listing-select {
+  position: relative;
+}
+.listing-select select {
+  display: block;
+  appearance: none;
+  padding-inline-end: 2.5rem;
+}
+.listing-select::after {
+  content: '';
+  position: absolute;
+  inset-inline-end: 1rem;
+  top: 50%;
+  width: .5rem;
+  height: .5rem;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
 .listing-actions {
   display: flex;
   flex-wrap: wrap;
