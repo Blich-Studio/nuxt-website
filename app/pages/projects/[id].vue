@@ -14,62 +14,176 @@ const progress = computed(() => project.value?.type === 'challenge' && data.valu
 const articles = computed(() => data.value && project.value ? projectArticles(data.value, project.value) : [])
 const media = computed(() => detail.value?.screenshots || detail.value?.gallery_urls?.map(url => ({ url, alt: '' })) || [])
 const description = computed(() => renderMarkdown(detail.value?.description || ''))
+const cover = computed(() => {
+  const entry = project.value
+  return entry?.cover || (entry?.cover_image_url ? { url: entry.cover_image_url, alt: '' } : undefined)
+})
+const projectLinks = computed(() => {
+  const entry = detail.value
+  if (!entry) return []
+  return [
+    { label: 'Source repository', url: editorialMedia(entry.github_url) },
+    { label: 'Project website', url: editorialMedia(entry.external_url) },
+    { label: 'itch.io', url: editorialMedia(entry.itchio_url) },
+    { label: 'Steam', url: editorialMedia(entry.steam_url) },
+    { label: 'Watch video', url: editorialMedia(entry.video_url || entry.youtube_url) },
+  ].filter(link => link.url)
+})
+const hasDetails = computed(() => Boolean(project.value?.technologies.length || detail.value?.genres.length
+  || detail.value?.started_at || detail.value?.released_at || detail.value?.objectives.length))
 useEditorialSeo(project)
 </script>
 <template>
-  <article v-if="project && detail" class="layout-shell">
-    <header class="editorial-intro">
-      <NuxtLink to="/projects">Games</NuxtLink>
-      <NuxtLink v-if="parent" :to="'/projects/' + parent.slug">{{ parent.title }}</NuxtLink>
-      <h1>{{ project.title }}</h1>
+  <article v-if="project && detail" class="layout-shell project-detail">
+    <header class="editorial-intro project-header">
+      <nav class="project-breadcrumbs" aria-label="Project navigation">
+        <NuxtLink to="/projects">Games</NuxtLink>
+        <template v-if="parent">
+          <span aria-hidden="true">/</span>
+          <NuxtLink :to="'/projects/' + parent.slug">{{ parent.title }}</NuxtLink>
+        </template>
+      </nav>
       <p v-if="project.lifecycle" class="eyebrow">{{ project.lifecycle.replaceAll('-', ' ') }}</p>
-      <p v-if="project.short_description">{{ project.short_description }}</p>
-      <ContentMedia v-if="project.cover || project.cover_image_url" :media="project.cover || { url: project.cover_image_url || '', alt: '' }" eager />
+      <h1>{{ project.title }}</h1>
+      <p v-if="project.short_description" class="project-lead">{{ project.short_description }}</p>
+      <div v-if="projectLinks.length" class="hero-actions">
+        <a v-for="link in projectLinks" :key="link.label" class="studio-button" :href="link.url">
+          {{ link.label }} <span aria-hidden="true">↗</span>
+        </a>
+      </div>
     </header>
-    <!-- Sanitized Markdown. -->
-    <!-- eslint-disable-next-line vue/no-v-html -->
-    <div v-if="description" class="reading-copy" v-html="description" />
-    <div v-if="project.technologies.length">
-      <h2>Technologies</h2><p>{{ project.technologies.join(' · ') }}</p>
+    <ContentMedia v-if="cover" class="project-cover" :media="cover" eager />
+    <div v-if="description || hasDetails" class="project-overview" :class="{ 'project-overview--split': description && hasDetails }">
+      <!-- Sanitized Markdown. -->
+      <!-- eslint-disable-next-line vue/no-v-html -->
+      <div v-if="description" class="reading-copy project-story" v-html="description" />
+      <aside v-if="hasDetails" class="project-facts" aria-label="Project details">
+        <section v-if="project.technologies.length">
+          <h2 class="eyebrow">Technologies</h2>
+          <ul class="project-technologies" role="list">
+            <li v-for="technology in project.technologies" :key="technology">{{ technology }}</li>
+          </ul>
+        </section>
+        <dl v-if="detail.genres.length || detail.started_at || detail.released_at" class="project-data">
+          <template v-if="detail.genres.length">
+            <dt>Genre</dt>
+            <dd>{{ detail.genres.join(' · ') }}</dd>
+          </template>
+          <template v-if="detail.started_at">
+            <dt>Started</dt>
+            <dd><time :datetime="detail.started_at">{{ editorialDate(detail.started_at) }}</time></dd>
+          </template>
+          <template v-if="detail.released_at">
+            <dt>Released</dt>
+            <dd><time :datetime="detail.released_at">{{ editorialDate(detail.released_at) }}</time></dd>
+          </template>
+        </dl>
+        <section v-if="detail.objectives.length">
+          <h2 class="eyebrow">Learning objectives</h2>
+          <ul class="project-objectives" role="list">
+            <li v-for="objective in detail.objectives" :key="objective">{{ objective }}</li>
+          </ul>
+        </section>
+      </aside>
     </div>
-    <p v-if="detail.genres.length">{{ detail.genres.join(' · ') }}</p>
-    <p v-if="detail.started_at">Started {{ editorialDate(detail.started_at) }}</p>
-    <p v-if="detail.released_at">Released {{ editorialDate(detail.released_at) }}</p>
-    <div v-if="detail.objectives.length">
-      <h2>Objectives</h2><ul><li v-for="objective in detail.objectives" :key="objective">{{ objective }}</li></ul>
-    </div>
-    <div v-if="detail.github_url || detail.external_url || detail.itchio_url || detail.steam_url || detail.youtube_url || detail.video_url" class="hero-actions">
-      <a v-if="editorialMedia(detail.github_url)" :href="editorialMedia(detail.github_url)">Source repository</a>
-      <a v-if="editorialMedia(detail.external_url)" :href="editorialMedia(detail.external_url)">Project website</a>
-      <a v-if="editorialMedia(detail.itchio_url)" :href="editorialMedia(detail.itchio_url)">itch.io</a>
-      <a v-if="editorialMedia(detail.steam_url)" :href="editorialMedia(detail.steam_url)">Steam</a>
-      <a v-if="editorialMedia(detail.video_url || detail.youtube_url)" :href="editorialMedia(detail.video_url || detail.youtube_url)">Watch video</a>
-    </div>
-    <div v-if="media.length" class="projects-grid"><ContentMedia v-for="image in media" :key="image.url" :media="image" /></div>
-    <section v-if="progress" class="studio-section">
+    <section v-if="media.length" class="studio-section project-section">
+      <h2>Screenshots</h2>
+      <div class="projects-grid"><ContentMedia v-for="image in media" :key="image.url" :media="image" /></div>
+    </section>
+    <section v-if="progress" class="studio-section project-section">
       <h2>Challenge progress</h2>
-      <p>{{ progress.completed }}<template v-if="progress.target"> / {{ progress.target }}</template> completed</p>
-      <progress v-if="progress.percentage !== undefined" :value="progress.percentage" max="100" aria-label="Challenge progress" />
+      <div class="project-progress">
+        <p>{{ progress.completed }}<template v-if="progress.target"> / {{ progress.target }}</template> completed</p>
+        <progress v-if="progress.percentage !== undefined" :value="progress.percentage" max="100" aria-label="Challenge progress" />
+      </div>
       <div v-if="progress.games.length" class="projects-grid">
         <ProjectCard v-for="game in progress.games" :key="game.id" :project="game" />
       </div>
     </section>
-    <section v-if="detail.builds.length" class="studio-section">
+    <section v-if="detail.builds.length" class="studio-section project-section">
       <h2>Builds</h2>
-      <article v-for="build in detail.builds" :key="build.id">
+      <article v-for="build in detail.builds" :key="build.id" class="project-build">
         <h3>{{ build.version }} · {{ build.platform }}</h3>
         <p v-if="build.released_at">{{ editorialDate(build.released_at) }}</p>
         <p v-if="build.release_notes">{{ build.release_notes }}</p>
         <div class="hero-actions">
-          <a v-if="editorialMedia(build.playable_url)" :href="editorialMedia(build.playable_url)" :aria-label="'Play ' + project.title + ' ' + build.version">Play</a>
-          <a v-if="editorialMedia(build.download_url)" :href="editorialMedia(build.download_url)" :aria-label="'Download ' + project.title + ' ' + build.version">Download</a>
+          <a v-if="editorialMedia(build.playable_url)" class="studio-button" :href="editorialMedia(build.playable_url)" :aria-label="'Play ' + project.title + ' ' + build.version">Play</a>
+          <a v-if="editorialMedia(build.download_url)" class="studio-button" :href="editorialMedia(build.download_url)" :aria-label="'Download ' + project.title + ' ' + build.version">Download</a>
         </div>
       </article>
     </section>
-    <section v-if="articles.length" class="studio-section">
+    <section v-if="articles.length" class="studio-section project-section">
       <h2>Development journal</h2>
       <div class="notes-grid"><ArticleCard v-for="article in articles" :key="article.id" :article="article" /></div>
     </section>
     <GuestComments :key="project.id" section="projects" :id="project.id" />
   </article>
 </template>
+<style scoped>
+.project-header { padding-top: clamp(2rem, 5vw, 4rem); }
+.project-header h1 { overflow-wrap: anywhere; }
+.project-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-bottom: clamp(2rem, 5vw, 3.5rem);
+  color: var(--muted-foreground);
+  font: .8rem var(--font-mono);
+}
+.project-breadcrumbs a { text-decoration: underline; text-underline-offset: .25em; }
+.project-breadcrumbs a:hover { color: var(--primary); }
+.project-breadcrumbs span { color: var(--primary); }
+.project-lead {
+  max-width: 42rem;
+  color: var(--muted-foreground);
+  font-size: clamp(1.05rem, 2vw, 1.3rem);
+}
+.project-cover { margin-bottom: clamp(1.5rem, 4vw, 3rem); }
+.project-cover :deep(img) {
+  max-height: 42rem;
+  object-fit: contain;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+.project-overview {
+  display: grid;
+  align-items: start;
+  gap: clamp(1.5rem, 5vw, 4rem);
+  padding-block: clamp(1.5rem, 4vw, 3rem);
+  border-top: 1px solid var(--border);
+}
+.project-overview--split { grid-template-columns: minmax(0, 1fr) minmax(15rem, 22rem); }
+.project-story { max-width: 68ch; font-size: 1.06rem; overflow-wrap: anywhere; }
+.project-story :deep(> :first-child) { margin-top: 0; }
+.project-story :deep(ul), .project-story :deep(ol) { padding-inline-start: 1.4rem; }
+.project-story :deep(li + li) { margin-top: .35rem; }
+.project-story :deep(h2) { margin-top: 1.75em; font-size: clamp(1.55rem, 3vw, 2.15rem); }
+.project-facts {
+  display: grid;
+  gap: 1.15rem;
+  width: 100%;
+  max-width: 32rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--primary);
+  background: var(--card);
+}
+.project-facts > * + * { padding-top: 1.15rem; border-top: 1px solid var(--border); }
+.project-technologies, .project-objectives { padding: 0; margin: 0; list-style: none; }
+.project-technologies { display: flex; flex-wrap: wrap; gap: .5rem; }
+.project-technologies li { padding: .3rem .6rem; border: 1px solid var(--border); font: .8rem var(--font-mono); }
+.project-objectives li { padding: .45rem 0; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.project-objectives li + li { border-top: 1px solid var(--border); }
+.project-data { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .45rem 1rem; margin: 0; }
+.project-data dd { margin: 0; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.project-section { border-top: 1px solid var(--border); }
+.project-section > h2 { margin-bottom: 1.35rem; }
+.project-progress, .project-build { padding: 1.25rem; border: 1px solid var(--border); background: var(--card); }
+.project-progress { max-width: 32rem; margin-bottom: 1.5rem; }
+.project-progress p { margin: 0; font-family: var(--font-mono); }
+.project-progress progress { display: block; width: 100%; margin-top: .75rem; accent-color: var(--primary); }
+.project-build + .project-build { margin-top: 1rem; }
+@media (max-width: 760px) {
+  .project-overview--split { grid-template-columns: minmax(0, 1fr); }
+}
+</style>

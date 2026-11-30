@@ -25,34 +25,42 @@ const hasNext = computed(() => remaining.value.length > currentPage.value * page
 function pageLink(page: number) {
   return { path: '/blog', query: { ...route.query, page: page > 1 ? page : undefined } }
 }
+function categoryLink(slug?: string) {
+  return { path: '/blog', query: { category: slug, search: search.value || undefined, tag: tag.value?.slug } }
+}
 const seriesHeading = computed(() => page.value?.sections[0]?.title)
 </script>
 <template>
   <div class="layout-shell">
     <EditorialIntro :page="page"><a class="text-link" href="/feed.xml">RSS</a></EditorialIntro>
-    <nav v-if="categories.length" aria-label="Article categories" class="hero-actions">
-      <NuxtLink to="/blog" :aria-current="!route.query.category ? 'page' : undefined">All</NuxtLink>
-      <NuxtLink v-for="item in categories" :key="item.id" :to="{ path: '/blog', query: { category: item.slug } }"
-        :aria-current="category?.id === item.id ? 'page' : undefined">{{ item.name }}</NuxtLink>
-    </nav>
-    <form action="/blog" class="listing-toolbar" method="get">
-      <input v-if="category" type="hidden" name="category" :value="category.slug" />
-      <label>Search articles<input type="search" name="search" :value="search" maxlength="200" /></label>
-      <label v-if="data?.tags.length">Tag
-        <select name="tag" :value="tag?.slug || ''">
-          <option value="">All tags</option>
-          <option v-for="item in data.tags" :key="item.id" :value="item.slug">{{ item.name }}</option>
-        </select>
-      </label>
-      <button class="studio-button">Search</button>
-    </form>
-    <section v-if="featured" class="studio-section">
-      <h2>Featured article</h2><ArticleCard :article="featured" />
-    </section>
-    <div v-if="visible.length" class="studio-section">
-      <h2>Articles</h2>
-      <div class="notes-grid"><ArticleCard v-for="article in visible" :key="article.id" :article="article" /></div>
+    <div class="listing-filters">
+      <nav v-if="categories.length" aria-label="Article categories" class="listing-categories">
+        <NuxtLink :to="categoryLink()" :aria-current="!route.query.category ? 'page' : undefined">All</NuxtLink>
+        <NuxtLink v-for="item in categories" :key="item.id" :to="categoryLink(item.slug)"
+          :aria-current="category?.id === item.id ? 'page' : undefined">{{ item.name }}</NuxtLink>
+      </nav>
+      <form action="/blog" class="listing-toolbar" method="get">
+        <input v-if="category" type="hidden" name="category" :value="category.slug" />
+        <label class="listing-search">Search articles<input type="search" name="search" :value="search" maxlength="200" /></label>
+        <label v-if="data?.tags.length">Tag
+          <select name="tag" :value="tag?.slug || ''">
+            <option value="">All tags</option>
+            <option v-for="item in data.tags" :key="item.id" :value="item.slug">{{ item.name }}</option>
+          </select>
+        </label>
+        <div class="listing-actions">
+          <button class="studio-button">Search</button>
+          <NuxtLink v-if="route.query.category || route.query.tag || search" class="text-link" to="/blog">Clear filters</NuxtLink>
+        </div>
+      </form>
     </div>
+    <section v-if="visible.length || featured" class="workshop-articles">
+      <h2>Articles</h2>
+      <div class="article-tile-grid">
+        <ArticleCard v-if="featured" :article="featured" compact featured />
+        <ArticleCard v-for="article in visible" :key="article.id" :article="article" compact />
+      </div>
+    </section>
     <p v-if="!visible.length && !featured" class="notice">No published articles found.</p>
     <nav v-if="currentPage > 1 || hasNext" class="pagination" aria-label="Article pages">
       <NuxtLink v-if="currentPage > 1" :to="pageLink(currentPage - 1)">Previous</NuxtLink>
@@ -74,5 +82,6 @@ const seriesHeading = computed(() => page.value?.sections[0]?.title)
   </div>
 </template>
 <style scoped>
-[aria-current="page"] { font-weight: 700; text-decoration: underline; }
+.workshop-articles { padding-top: .5rem; }
+.workshop-articles h2 { margin-bottom: 1rem; }
 </style>

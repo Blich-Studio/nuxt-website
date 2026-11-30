@@ -159,6 +159,12 @@ textarea {
   color: var(--primary);
   text-decoration-color: currentColor;
 }
+.hero-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+}
 .quiet-button {
   color: inherit;
   background: transparent;
@@ -256,6 +262,11 @@ textarea {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: 1.5rem;
 }
+.article-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
 .note-card {
   display: flex;
   flex-direction: column;
@@ -298,32 +309,81 @@ textarea {
 .reading-copy p {
   color: var(--muted-foreground);
 }
+.listing-filters {
+  padding: clamp(1rem, 3vw, 1.6rem);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--primary);
+  background: var(--card);
+  margin-bottom: 2rem;
+}
+.listing-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem;
+  padding-bottom: 1.1rem;
+  margin-bottom: 1.1rem;
+  border-bottom: 1px solid var(--border);
+}
+.listing-categories a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: .5rem .85rem;
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  font: .82rem var(--font-mono);
+}
+.listing-categories a:hover,
+.listing-categories a[aria-current="page"] {
+  border-color: var(--primary);
+}
+.listing-categories a[aria-current="page"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+}
 .listing-toolbar {
   display: flex;
   align-items: end;
-  gap: 1rem;
+  gap: .85rem;
   flex-wrap: wrap;
-  padding: 1.5rem 0;
-  border-block: 1px solid var(--border);
-  margin-bottom: 2rem;
 }
 .listing-toolbar label {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  font-size: 0.8rem;
-  flex: 1;
-  min-width: 140px;
+  color: var(--muted-foreground);
+  font: .8rem var(--font-mono);
+  flex: 0 1 13rem;
+  min-width: min(100%, 10rem);
+}
+.listing-toolbar .listing-search {
+  flex: 1 1 14rem;
 }
 .listing-toolbar input,
 .listing-toolbar select {
-  min-height: 48px;
+  height: 48px;
   width: 100%;
   padding: 0.7rem;
-  background: var(--card);
+  background: var(--background);
   border: 1px solid var(--border);
   color: var(--foreground);
   border-radius: 0;
+  font: .95rem var(--font-body);
+}
+.listing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .85rem;
+}
+.listing-actions .studio-button {
+  padding: .6rem 1rem;
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .listing-toolbar label,
+  .listing-toolbar .listing-search { flex-basis: 100%; }
 }
 .listing-summary {
   font-size: 0.8rem;
