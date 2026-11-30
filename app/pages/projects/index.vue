@@ -29,16 +29,18 @@ function pageLink(page: number) {
   <div class="layout-shell">
     <EditorialIntro :page="page" />
     <EditorialBody v-if="page" :page="page" />
-    <form v-if="data?.projects.length" action="/projects" class="listing-toolbar" method="get">
-      <label>Search projects<input type="search" name="search" :value="search" maxlength="200" /></label>
+    <form v-if="data?.projects.length" action="/projects" class="listing-filters listing-toolbar" method="get">
+      <label class="listing-search">Search projects<input type="search" name="search" :value="search" maxlength="200" /></label>
       <label>Project type
         <select name="type" :value="type">
           <option value="">All work</option>
           <option v-for="item in types" :key="item" :value="item">{{ item }}</option>
         </select>
       </label>
-      <button class="studio-button">Search</button>
-      <NuxtLink v-if="type || search" to="/projects">Clear filters</NuxtLink>
+      <div class="listing-actions">
+        <button class="studio-button">Search</button>
+        <NuxtLink v-if="type || search" class="text-link" to="/projects">Clear filters</NuxtLink>
+      </div>
     </form>
     <p v-if="!groups.some(group => group.entries.length)" class="notice">No projects have been published.</p>
     <template v-for="group in groups" :key="group.title">
