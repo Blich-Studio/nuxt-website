@@ -23,7 +23,7 @@ useEditorialSeo(article, true)
 </script>
 <template>
   <article v-if="article" class="layout-shell workshop-article">
-    <header class="masthead">
+    <header class="editorial-intro masthead">
       <div>
         <nav class="crumbs" aria-label="Breadcrumb">
           <NuxtLink to="/blog">Workshop</NuxtLink>
@@ -75,18 +75,19 @@ useEditorialSeo(article, true)
   </article>
 </template>
 <style scoped>
-.workshop-article { max-width: 68rem; overflow-wrap: anywhere; }
-.masthead { display: grid; align-items: end; gap: 2rem; padding-block: clamp(2rem, 5vw, 4.5rem) 2rem; }
-.crumbs, .byline, .article-tags, .series-nav { display: flex; flex-wrap: wrap; align-items: baseline; gap: .45rem 1rem; }
-.crumbs, .context small { font: 500 .75rem/1.5 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
-.crumbs { margin-bottom: 1.25rem; color: var(--primary); }
-.masthead h1 { font-size: clamp(2.6rem, 5.3vw, 5rem); line-height: 1.02; letter-spacing: -.055em; }
-.standfirst { max-width: 54ch; font-size: clamp(1.1rem, 2vw, 1.35rem); margin-block: 1.25rem 0; }
-.byline { margin-top: 1.25rem; font-size: .85rem; color: var(--muted-foreground); }
-.context { border-top: 2px solid var(--primary); }
-.context a { display: grid; padding-block: .65rem; border-bottom: 1px solid var(--border); }
+.workshop-article { overflow-wrap: anywhere; }
+.masthead { padding-top: clamp(2rem, 5vw, 4rem); }
+.crumbs, .byline, .article-tags, .series-nav, .context { display: flex; flex-wrap: wrap; align-items: baseline; gap: .45rem 1rem; }
+.crumbs { margin-bottom: clamp(2rem, 5vw, 3.5rem); color: var(--muted-foreground); font: .8rem var(--font-mono); }
+.crumbs a { text-decoration: underline; text-underline-offset: .25em; }
+.crumbs span { color: var(--primary); }
+.standfirst { max-width: 42rem; color: var(--muted-foreground); font-size: clamp(1.05rem, 2vw, 1.3rem); }
+.byline { font-size: .85rem; color: var(--muted-foreground); }
+.context { margin-top: 1rem; gap: .25rem 1.5rem; border-top: 1px solid var(--border); }
+.context a { display: inline-flex; gap: .45rem; align-items: baseline; padding-block: .65rem; }
 .context small { color: var(--muted-foreground); }
-.context a.discussion-link { display: flex; justify-content: space-between; color: var(--primary); }
+.discussion-link { color: var(--primary); }
+.article-cover :deep(img) { max-height: 42rem; object-fit: contain; background: var(--card); border: 1px solid var(--border); }
 .workshop-article a:hover { text-decoration: underline; text-underline-offset: .2em; }
 .reading-column { width: min(100%, 68ch); margin-inline: auto; font-size: 1.1rem; }
 .reading-copy { padding-top: clamp(1.5rem, 4vw, 3rem); line-height: 1.75; }
@@ -98,7 +99,4 @@ useEditorialSeo(article, true)
 #comments :deep(.comments) { padding-block: 1.5rem 2.5rem; }
 .series-nav { justify-content: space-between; padding-block: 1rem; border-top: 1px solid var(--border); }
 .related-reading { border-top: 1px solid var(--border); }
-@media (min-width: 52rem) {
-  .masthead { grid-template-columns: minmax(0, 1fr) minmax(12rem, 17rem); gap: clamp(2rem, 5vw, 5rem); }
-}
 </style>
