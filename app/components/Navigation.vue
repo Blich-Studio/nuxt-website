@@ -1,6 +1,5 @@
 <script setup lang="ts">
 const route = useRoute()
-const letterColor = useRandomLetterColor()
 const { data } = useCatalog()
 const settings = computed(() => data.value?.settings)
 const open = ref(false)
@@ -26,14 +25,7 @@ function closeMenu() {
     <div class="layout-shell nav-bar">
       <NuxtLink v-if="settings" to="/" class="wordmark" :aria-label="settings.name">
         <img v-if="editorialMedia(settings.logo?.url)" :src="editorialMedia(settings.logo?.url)" :alt="settings.logo?.alt" width="40" height="40" />
-        <span class="wordmark-letters" aria-hidden="true">
-          <span
-            v-for="(letter, index) in Array.from(settings.name)"
-            :key="index"
-            :style="{ color: letterColor(route.path + ':' + index) }"
-          >{{ letter }}</span>
-        </span>
-        <span class="brand-star" aria-hidden="true">✱</span>
+        <span class="wordmark-letters">{{ settings.name }}</span>
       </NuxtLink>
       <nav
         id="site-navigation"
@@ -68,6 +60,12 @@ function closeMenu() {
   </header>
 </template>
 <style scoped>
+@font-face {
+  font-family: 'Studio Lettering';
+  src: url('~/assets/fonts/studio-lettering.woff') format('woff');
+  font-weight: 700;
+  font-display: swap;
+}
 .site-header {
   position: sticky;
   top: 0;
@@ -86,19 +84,16 @@ function closeMenu() {
   display: flex;
   gap: 0.35rem;
   align-items: center;
-  font: 800 1.8rem var(--font-display);
-  letter-spacing: -0.07em;
 }
-.wordmark small {
-  font: 500 0.65rem var(--font-mono);
-  letter-spacing: 0.12em;
-  align-self: end;
-  margin: 0 0 0.4rem 0.25rem;
-}
-.wordmark-letters { white-space: pre-wrap; }
-.brand-star {
-  color: var(--primary);
-  font-size: 2.1rem;
+.wordmark-letters {
+  font-family: 'Studio Lettering', 'Arial Rounded MT Bold', ui-rounded, 'Trebuchet MS', sans-serif;
+  font-size: clamp(1.45rem, 3vw, 1.85rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: normal;
+  color: var(--foreground);
+  text-transform: lowercase;
+  overflow-wrap: anywhere;
 }
 .site-nav {
   display: flex;
@@ -159,8 +154,6 @@ function closeMenu() {
   }
 }
 @media (max-width: 380px) {
-  .wordmark { font-size: 1.5rem; }
-  .wordmark small { display: none; }
   .nav-actions { gap: 0.75rem; }
 }
 </style>

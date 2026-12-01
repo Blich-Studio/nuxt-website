@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Catalog, EditorialArticle, EditorialProject } from '../app/types/editorial'
-import { challengeProgress, projectArticles, relatedArticles, seriesArticles } from '../app/utils/editorial'
+import { articleProjects, challengeProgress, projectArticles, relatedArticles, seriesArticles } from '../app/utils/editorial'
 
 const common = { title: 'Fixture title', featured: false, seo: {} }
 const challenge: EditorialProject = { ...common, id: 'group', slug: 'new-group', type: 'challenge', target: 1, technologies: [] }
@@ -10,6 +10,12 @@ const other: EditorialArticle = { ...article, id: 'b', slug: 'b', project_ids: [
 const catalog: Catalog = { settings: null, pages: [], categories: [], tags: [], series: [], projects: [challenge, game], articles: [article, other] }
 
 describe('generic editorial derivation', () => {
+  it('surfaces parent challenges once and skips unpublished relationships', () => {
+    expect(articleProjects(catalog, { ...article, project_ids: [game.id, 'missing', challenge.id] })).toEqual([game, challenge])
+    expect(articleProjects(catalog, { ...article, project_ids: [game.id] })).toEqual([game, challenge])
+    expect(articleProjects(catalog, other)).toEqual([])
+  })
+
   it('counts completed games from lifecycle values and represents missing or exceeded targets', () => {
     const anotherGame = { ...game, id: 'other-game', challenge_order: 1 }
     const archived = { ...game, id: 'archived', lifecycle: 'archived' }

@@ -12,6 +12,19 @@ export function challengeProgress(catalog: Catalog, challenge: EditorialProject)
   return { games, completed, target: challenge.target, percentage: challenge.target ? Math.min(100, completed / challenge.target * 100) : undefined }
 }
 
+export function articleProjects(catalog: Catalog, article: EditorialArticle): EditorialProject[] {
+  const byId = new Map(catalog.projects.map(project => [project.id, project]))
+  const linked = new Map<string, EditorialProject>()
+  for (const id of article.project_ids) {
+    const project = byId.get(id)
+    if (!project) continue
+    linked.set(id, project)
+    const parent = project.challenge_id && byId.get(project.challenge_id)
+    if (parent && parent.type === 'challenge') linked.set(parent.id, parent)
+  }
+  return [...linked.values()]
+}
+
 export function projectArticles(catalog: Catalog, project: EditorialProject): EditorialArticle[] {
   const ids = new Set([project.id, ...challengeGames(catalog, project).map(game => game.id)])
   return catalog.articles.filter(article => article.project_ids.some(id => ids.has(id)))
