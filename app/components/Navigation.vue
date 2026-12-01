@@ -86,16 +86,14 @@ function closeMenu() {
   display: flex;
   gap: 0.35rem;
   align-items: center;
-  font: 800 1.8rem var(--font-display);
-  letter-spacing: -0.07em;
 }
-.wordmark small {
-  font: 500 0.65rem var(--font-mono);
-  letter-spacing: 0.12em;
-  align-self: end;
-  margin: 0 0 0.4rem 0.25rem;
+.wordmark-letters {
+  font: 700 clamp(1.22rem, 3vw, 1.55rem)/1.1 'Courier New', Courier, monospace;
+  letter-spacing: -.045em;
+  text-transform: uppercase;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
-.wordmark-letters { white-space: pre-wrap; }
 .brand-star {
   color: var(--primary);
   font-size: 2.1rem;
@@ -159,8 +157,7 @@ function closeMenu() {
   }
 }
 @media (max-width: 380px) {
-  .wordmark { font-size: 1.5rem; }
-  .wordmark small { display: none; }
+  .brand-star { font-size: 1.5rem; }
   .nav-actions { gap: 0.75rem; }
 }
 </style>
