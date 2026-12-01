@@ -4,7 +4,7 @@ import { xmlEscape } from '../utils/editorial-xml'
 export default defineEventHandler(async event => {
   const catalog = await editorialGateway<Catalog>(event, 'public-content')
   const origin = useRuntimeConfig(event).public.siteOrigin
-  const pagePaths: Record<string, string> = { home: '/', blog: '/blog', projects: '/projects', about: '/about', contact: '/contact' }
+  const pagePaths: Record<string, string> = { home: '/', blog: '/blog', projects: '/projects', about: '/about', contact: '/contact', privacy: '/privacy' }
   const entries: string[] = []
   function add(path: string, seo?: Seo, updated?: string) {
     if (seo?.noIndex ?? catalog.settings?.seo.noIndex) return
