@@ -54,6 +54,11 @@ export default defineNuxtConfig({
     public: {
       // Client-side accessible
       siteOrigin: process.env.NUXT_PUBLIC_SITE_ORIGIN || 'https://blichstudio.com',
+      // Reader sign-in. Public values, not secrets; set at run time by
+      // NUXT_PUBLIC_FIREBASE_*. While any is empty the site offers no Sign in.
+      firebaseApiKey: '',
+      firebaseAuthDomain: '',
+      firebaseProjectId: '',
     },
   },
 })

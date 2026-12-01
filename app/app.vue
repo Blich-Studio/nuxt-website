@@ -22,5 +22,6 @@ if (import.meta.server) {
       <NuxtPage v-else />
     </main>
     <Footer />
+    <ClientOnly><ReaderSignInDialog /></ClientOnly>
   </div>
 </template>

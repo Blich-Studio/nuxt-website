@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const { data } = useCatalog()
 const settings = computed(() => data.value?.settings)
+const privacy = computed(() => data.value?.pages.find(page => page.slug === 'privacy'))
 </script>
 <template>
   <footer class="site-footer">
@@ -19,6 +20,7 @@ const settings = computed(() => data.value?.settings)
       <div class="footer-bottom">
         <NuxtLink v-if="settings" to="/">© {{ new Date().getFullYear() }} {{ settings.name }}</NuxtLink>
         <NuxtLink to="/contact">Contact &amp; links</NuxtLink>
+        <NuxtLink v-if="privacy" to="/privacy">Privacy</NuxtLink>
       </div>
     </div>
   </footer>

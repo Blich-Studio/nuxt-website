@@ -44,6 +44,8 @@ function closeMenu() {
         >
       </nav>
       <div class="nav-actions">
+        <!-- Outside the collapsed menu, and absent from server-rendered HTML. -->
+        <ClientOnly><ReaderMenu /></ClientOnly>
         <button
           ref="toggle"
           class="menu-toggle"
