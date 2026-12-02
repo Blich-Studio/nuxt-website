@@ -52,6 +52,11 @@ module "nuxt_website" {
   environment_variables = {
     NODE_ENV     = "production"
     NUXT_API_URL = "https://api.blichstudio.com"
+    # Reader sign-in. All three are public browser values from the shared
+    # Firebase setup; the site offers no Sign in while any is empty.
+    NUXT_PUBLIC_FIREBASE_API_KEY     = data.terraform_remote_state.shared.outputs.firebase_web_api_key
+    NUXT_PUBLIC_FIREBASE_AUTH_DOMAIN = data.terraform_remote_state.shared.outputs.firebase_auth_domain
+    NUXT_PUBLIC_FIREBASE_PROJECT_ID  = data.terraform_remote_state.shared.outputs.firebase_project_id
   }
 
   labels = { service = "website" }
