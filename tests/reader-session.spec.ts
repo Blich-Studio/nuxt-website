@@ -335,6 +335,35 @@ describe('reader session routes', () => {
     expect(response.headers.getSetCookie()).toEqual([])
   })
 
+  it('passes the staff answer through and nothing else the gateway knows about the account', async () => {
+    const staffAccount = { staff_user_id: '11111111-1111-4111-8111-111111111111', staffUserId: '11111111-1111-4111-8111-111111111111', role: 'admin', email: 'leak@example.com' }
+    const { request, calls } = await start(() => ({ data: { ...reader, isStaff: true, ...staffAccount, user: staffAccount } }))
+    const response = await request('/api/reader/session', { headers: { cookie: 'blich_access=access-1; blich_refresh=refresh-1' } })
+
+    const text = await response.text()
+    expect(JSON.parse(text)).toEqual({ signedIn: true, reader: { ...reader, isStaff: true } })
+    for (const secret of ['11111111-1111-4111-8111-111111111111', 'admin', 'leak@example.com', 'staff_user_id', 'staffUserId']) expect(text).not.toContain(secret)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    expect(calls.map(call => call.path)).toEqual(['reader-auth/me'])
+  })
+
+  it('asks the gateway on every call, so a staff answer that changes is seen without a new sign-in', async () => {
+    let isStaff = true
+    const { request, calls } = await start(() => ({ data: { ...reader, isStaff } }))
+    const ask = async () => (await request('/api/reader/session', { headers: { cookie: 'blich_access=access-1; blich_refresh=refresh-1' } })).json()
+
+    expect(await ask()).toEqual({ signedIn: true, reader: { ...reader, isStaff: true } })
+    isStaff = false
+    expect(await ask()).toEqual({ signedIn: true, reader: { ...reader, isStaff: false } })
+    expect(calls.map(call => call.path)).toEqual(['reader-auth/me', 'reader-auth/me'])
+  })
+
+  it.each([['true'], [1], [{ yes: true }], [null], [undefined]])('reports not staff unless the gateway says exactly true (%j)', async isStaff => {
+    const { request } = await start(() => ({ data: { ...reader, isStaff } }))
+    const response = await request('/api/reader/session', { headers: { cookie: 'blich_access=access-1' } })
+    expect(await response.json()).toEqual({ signedIn: true, reader: { ...reader, isStaff: false } })
+  })
+
   it('renews an expired access token once and updates the cookies', async () => {
     const { request, calls } = await start(call => {
       if (call.path === 'reader-auth/refresh') return { data: { access_token: 'access-2', refresh_token: 'refresh-2', reader } }
