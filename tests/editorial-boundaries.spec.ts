@@ -35,14 +35,14 @@ describe('production editorial boundaries', () => {
 
   it('keeps the Firebase SDK behind one dynamically imported file', () => {
     const importers = runtime.filter(path => /from\s+['"]firebase(?:\/[^'"]*)?['"]/.test(readFileSync(path, 'utf8')))
-    expect(importers).toEqual(['app/utils/firebase-google-sign-in.ts'])
-    const loader = /['"]~\/utils\/firebase-google-sign-in['"]/
+    expect(importers).toEqual(['app/utils/firebase-reader-sign-in.ts'])
+    const loader = /['"]~\/utils\/firebase-reader-sign-in['"]/
     for (const path of runtime) {
       const source = readFileSync(path, 'utf8')
       if (!loader.test(source)) continue
       const withoutTypes = source.replace(/import\s+type\s[^\n]*\n/g, '').replace(/typeof\s+import\([^)]*\)/g, '')
-      expect(withoutTypes, path).not.toMatch(/import\s+[^(\n]*from\s+['"]~\/utils\/firebase-google-sign-in['"]/)
-      expect(withoutTypes, path).toMatch(/import\(\s*['"]~\/utils\/firebase-google-sign-in['"]\s*\)/)
+      expect(withoutTypes, path).not.toMatch(/import\s+[^(\n]*from\s+['"]~\/utils\/firebase-reader-sign-in['"]/)
+      expect(withoutTypes, path).toMatch(/import\(\s*['"]~\/utils\/firebase-reader-sign-in['"]\s*\)/)
     }
     expect(runtime.some(path => /firebase-admin/.test(readFileSync(path, 'utf8')))).toBe(false)
   })

@@ -235,6 +235,49 @@ describe('reader session routes', () => {
     ])
   })
 
+  it('forwards the display name a first-time reader typed, and nothing else from the request', async () => {
+    const { request, calls, origin } = await start(() => ({ data: tokens }))
+    const response = await request('/api/reader/session', {
+      method: 'POST',
+      ...json(origin, { idToken: 'firebase-id-token', displayName: '  Ada Typed  ', email: 'leak@example.com', uid: 'x' }),
+    })
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ signedIn: true, reader })
+    expect(calls.map(call => [call.method, call.path, call.body])).toEqual([
+      ['POST', 'reader-auth/exchange', { idToken: 'firebase-id-token', displayName: '  Ada Typed  ' }],
+    ])
+  })
+
+  it('forwards an empty name as it is, so the gateway answers that a name is required', async () => {
+    const { request, calls, origin } = await start(() => ({ status: 422, data: { code: 'READER_NAME_REQUIRED', message: 'gateway words', statusCode: 422 } }))
+    const response = await request('/api/reader/session', { method: 'POST', ...json(origin, { idToken: 'x', displayName: '' }) })
+    expect(response.status).toBe(422)
+    expect((await response.json()).data).toEqual({ code: 'READER_NAME_REQUIRED' })
+    expect(calls[0]?.body).toEqual({ idToken: 'x', displayName: '' })
+    expect(response.headers.getSetCookie()).toEqual([])
+  })
+
+  it.each([
+    ['a number', 42],
+    ['null', null],
+    ['an object', { name: 'Ada' }],
+    ['over the raw limit', 'x'.repeat(401)],
+  ])('rejects a display name that is %s before the gateway is called', async (_label, displayName) => {
+    const { request, origin, calls } = await start(() => ({ data: tokens }))
+    const response = await request('/api/reader/session', { method: 'POST', ...json(origin, { idToken: 'x', displayName }) })
+    expect(response.status).toBe(400)
+    expect(response.headers.getSetCookie()).toEqual([])
+    expect(calls).toHaveLength(0)
+  })
+
+  it('passes the gateway\'s 400 for an over-long name on as a 400, with no cookies', async () => {
+    const { request, origin } = await start(() => ({ status: 400, data: { message: 'Validation failed', statusCode: 400 } }))
+    const response = await request('/api/reader/session', { method: 'POST', ...json(origin, { idToken: 'x', displayName: 'x'.repeat(101) }) })
+    expect(response.status).toBe(400)
+    expect(response.headers.getSetCookie()).toEqual([])
+  })
+
   it.each([
     ['no Origin header', undefined],
     ['another site', 'https://evil.example'],

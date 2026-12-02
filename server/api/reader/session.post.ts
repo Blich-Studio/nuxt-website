@@ -6,14 +6,22 @@ import type { ReaderSession } from '~/types/reader'
 export default defineEventHandler(async (event): Promise<ReaderSession> => {
   setResponseHeader(event, 'Cache-Control', 'no-store')
   requireSameOrigin(event)
-  const body = await readBody<{ idToken?: unknown }>(event).catch(() => undefined)
+  const body = await readBody<{ idToken?: unknown; displayName?: unknown }>(event).catch(() => undefined)
   const idToken = body?.idToken
   if (typeof idToken !== 'string' || !idToken || idToken.length > 8192) {
     throw createError({ statusCode: 400, statusMessage: 'Invalid request' })
   }
+  // The name a first-time reader typed. Only a string is forwarded; the gateway
+  // owns the rule and decides whether the name is used at all.
+  const displayName = body?.displayName
+  if (displayName !== undefined && (typeof displayName !== 'string' || displayName.length > 400)) {
+    throw createError({ statusCode: 400, statusMessage: 'Invalid request' })
+  }
 
   const base = readerGatewayBase(event)
-  const reply = await gatewayRequest(base, 'reader-auth/exchange', { body: { idToken } })
+  const reply = await gatewayRequest(base, 'reader-auth/exchange', {
+    body: displayName === undefined ? { idToken } : { idToken, displayName },
+  })
   const tokens = reply.status === 200 ? toReaderTokens(reply.data) : null
   if (!tokens?.refreshToken) {
     const refused = reply.status >= 400 && reply.status < 500
