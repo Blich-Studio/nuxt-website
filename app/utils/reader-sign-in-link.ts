@@ -23,15 +23,36 @@ export function withoutSignInLink<T>(query: Record<string, T>): Record<string, T
   return Object.fromEntries(Object.entries(query).filter(([name]) => !LINK_PARAMETERS.includes(name)))
 }
 
+// The place on the page a link sign-in returns to, carried in the query because a
+// fragment may not survive the trip through the email. Only the comments are a place.
+export const SIGN_IN_PLACE_PARAMETER = 'readerAt'
+const COMMENTS_PLACE = 'comments'
+const COMMENTS_HASH = '#comments'
+
 /**
  * Where an emailed link brings the reader back to: the page they asked from,
- * without a fragment and without the remains of an earlier link.
+ * without a fragment and without the remains of an earlier link. Asked from the
+ * comments, it carries the place marker instead of the fragment.
  */
 export function signInContinueUrl(href: string): string {
   const url = new URL(href)
   for (const name of LINK_PARAMETERS) url.searchParams.delete(name)
+  url.searchParams.delete(SIGN_IN_PLACE_PARAMETER)
+  if (url.hash === COMMENTS_HASH) url.searchParams.set(SIGN_IN_PLACE_PARAMETER, COMMENTS_PLACE)
   url.hash = ''
   return url.href
+}
+
+/**
+ * The address once a link is spent or given up: what Firebase added and the
+ * place marker are gone, and a marker for the comments becomes the fragment, so
+ * the page scrolls there. Any other marker value is dropped and changes nothing.
+ */
+export function addressAfterSignInLink<T extends QueryValue>(
+  address: { path: string; query: Record<string, T>; hash: string },
+): { path: string; query: Record<string, T>; hash: string } {
+  const { [SIGN_IN_PLACE_PARAMETER]: place, ...query } = withoutSignInLink(address.query)
+  return { path: address.path, query, hash: single(place) === COMMENTS_PLACE ? COMMENTS_HASH : address.hash }
 }
 
 /** Trims what was typed; undefined when it cannot be an email address. */

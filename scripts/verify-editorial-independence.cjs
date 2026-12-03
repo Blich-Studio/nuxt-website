@@ -218,24 +218,41 @@ async function run() {
   includes(await render(challengePath), '2 / 1 completed', 'value="100"')
   console.log('PASS E — copy, branding, social, contact, SEO, featured content and challenge edits')
 
+  // Guest commenting is gone on both sides. Guest comments written before stay visible.
   const guestPath = '/api/editorial-comments/articles/' + article.id
-  const reply = await website({
-    url: guestPath, method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'Guest Reader', email: 'private-guest@example.test', comment: 'Guest submitted text' }),
+  const guestBody = JSON.stringify({ name: 'Guest Reader', email: 'private-guest@example.test', comment: 'Guest submitted text' })
+  const oldSiteRoute = await website({
+    url: guestPath, method: 'POST', headers: { 'content-type': 'application/json', origin: 'http://localhost' }, body: guestBody,
   })
-  assert.equal(reply.status, 200, String(reply.body))
-  const invalid = await gateway('/comments/guest/articles/' + article.id, {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'Guest Reader', email: 'invalid', comment: 'Invalid form' }),
+  assert.ok([404, 405].includes(oldSiteRoute.status), 'The website guest route still answers: ' + oldSiteRoute.status)
+  const oldGatewayRoute = await gateway('/comments/guest/articles/' + article.id, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: guestBody,
   })
-  assert.equal(invalid.statusCode, 400)
-  excludes(await render(articlePath), 'Guest submitted text', 'private-guest@example.test')
-  const pending = (await gateway('/comments?status=pending', { headers: auth })).json().data
-  assert.equal(pending[0].content, 'Guest submitted text')
-  await write('/comments/' + pending[0].id, { status: 'approved' }, 'PUT')
-  includes(await render(articlePath), 'Guest Reader', 'Guest submitted text', 'Name', 'Email', 'Comment')
-  excludes(await render(articlePath), 'private-guest@example.test')
-  console.log('PASS guest comments — anonymous form, pending review, approval, email privacy')
+  assert.equal(oldGatewayRoute.statusCode, 404)
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM comments')).rows[0].n, 0)
+  // A comment from before the removal, as the guest route stored it; one approved, one still held.
+  await db.query(
+    "INSERT INTO comments (content, guest_name, guest_email, article_id, status) VALUES ('Guest submitted text', 'Guest Reader', 'private-guest@example.test', $1, 'approved'), ('Held guest text', 'Held Guest', 'private-guest@example.test', $1, 'pending')",
+    [article.id],
+  )
+  const withGuest = await website({ url: articlePath, headers: { accept: 'text/html' } })
+  const guestPage = await render(articlePath)
+  includes(guestPage, 'Comments', 'Guest Reader', 'Guest submitted text')
+  excludes(guestPage, 'Held guest text', 'Held Guest', '<form', '<textarea', 'type="email"', 'Your email stays private')
+  assert.ok(!/<label[^>]*>\s*(?:Email|Name)\b/.test(guestPage), 'The rendered page still holds a guest form field')
+  // The email is nowhere in the response, the data sent for hydration included.
+  excludes(String(withGuest.body), 'private-guest@example.test', 'guest_email', 'guestEmail')
+  // The page and the list are the same for a signed-in reader: reader cookies change nothing.
+  const readerCookies = { cookie: 'blich_access=READER-ACCESS-TOKEN; blich_refresh=READER-REFRESH-TOKEN' }
+  const asReader = await website({ url: articlePath, headers: { accept: 'text/html', ...readerCookies } })
+  assert.equal(String(asReader.body), String(withGuest.body), 'The article page differs for a signed-in reader')
+  const listedAsReader = await website({ url: guestPath, headers: readerCookies })
+  const listed = await website({ url: guestPath })
+  assert.equal(listed.status, 200)
+  includes(String(listed.body), 'Guest Reader', 'Guest submitted text')
+  excludes(String(listed.body), 'private-guest@example.test', 'Held guest text', '@')
+  assert.equal(String(listedAsReader.body), String(listed.body), 'The comment list differs for a signed-in reader')
+  console.log('PASS guest comments — both guest routes are gone, an approved guest comment is shown by name without its email, no guest form, same page with reader cookies')
 
   await write('/editorial/builds', { projectId: project.id, platform: 'web', version: '1.0', status: 'published', playableUrl: 'https://example.test/play' })
   await write('/editorial/builds', { projectId: project.id, platform: 'linux', version: '1.1', status: 'published', downloadUrl: 'https://example.test/download' })

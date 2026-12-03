@@ -61,7 +61,7 @@ useEditorialSeo(article, true)
         <li v-for="tag in tags" :key="tag.id"><NuxtLink :to="{ path: '/blog', query: { tag: tag.slug } }">{{ tag.name }}</NuxtLink></li>
       </ul>
       <div id="comments" tabindex="-1">
-        <GuestComments :key="article.id" section="articles" :id="article.id" />
+        <CommentThread :key="article.id" section="articles" :id="article.id" />
       </div>
       <nav v-if="previous || next" aria-label="Series navigation" class="series-nav">
         <NuxtLink v-if="previous" :to="'/blog/' + previous.slug">Previous · {{ previous.title }}</NuxtLink>
