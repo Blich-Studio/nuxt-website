@@ -116,7 +116,9 @@ useEditorialSeo(project)
       <h2>Development journal</h2>
       <div class="notes-grid"><ArticleCard v-for="article in articles" :key="article.id" :article="article" /></div>
     </section>
-    <GuestComments :key="project.id" section="projects" :id="project.id" />
+    <div id="comments" tabindex="-1">
+      <CommentThread :key="project.id" section="projects" :id="project.id" />
+    </div>
   </article>
 </template>
 <style scoped>

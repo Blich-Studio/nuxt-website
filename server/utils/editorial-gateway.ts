@@ -1,6 +1,11 @@
 import type { H3Event } from 'h3'
 
-export async function editorialGateway<T>(event: H3Event, path: string, body?: Record<string, unknown>): Promise<T> {
+/**
+ * Reads from the gateway as nobody: no token, no cookie, no header of any kind.
+ * Note: it can only read. The site's one write is a signed-in reader's comment,
+ * which has its own route under `server/api/reader/` and its own helper.
+ */
+export async function editorialGateway<T>(event: H3Event, path: string): Promise<T> {
   setResponseHeader(event, 'Cache-Control', 'no-store')
   const base = useRuntimeConfig(event).apiUrl
   if (!base) throw createError({ statusCode: 503, statusMessage: 'Content service unavailable' })
@@ -8,7 +13,6 @@ export async function editorialGateway<T>(event: H3Event, path: string, body?: R
     return await $fetch(base.replace(/\/$/, '') + '/' + path, {
       timeout: 8000,
       retry: 0,
-      ...(body ? { method: 'POST', body } : {}),
     }) as T
   } catch (error) {
     const status = (error as { statusCode?: number }).statusCode

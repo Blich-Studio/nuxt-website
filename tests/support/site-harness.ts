@@ -21,7 +21,7 @@ export type GatewayAnswer = { status?: number; data?: unknown; headers?: Record<
  * gateway is a function the test controls.
  */
 export async function startSite(
-  routes: { method: 'get' | 'post' | 'delete'; path: string; module: string }[],
+  routes: { method: 'get' | 'post' | 'patch' | 'delete'; path: string; module: string }[],
   gateway: (call: GatewayCall) => GatewayAnswer | Promise<GatewayAnswer>,
   config: Record<string, unknown> = {},
 ) {

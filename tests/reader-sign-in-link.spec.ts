@@ -13,12 +13,14 @@ import {
 } from '../app/utils/reader-messages'
 import { cleanReaderName, readerNameProblem } from '../app/utils/reader-name'
 import {
+  addressAfterSignInLink,
   forgetSignInEmail,
   isReaderSignInLink,
   readerEmailFrom,
   recallSignInEmail,
   rememberSignInEmail,
   SIGN_IN_EMAIL_MAX_AGE_MS,
+  SIGN_IN_PLACE_PARAMETER,
   signInContinueUrl,
   withoutSignInLink,
 } from '../app/utils/reader-sign-in-link'
@@ -76,9 +78,72 @@ describe('the address around a link', () => {
   })
 
   it('sends the reader back to the page they asked from, without an older link or a fragment', () => {
-    expect(signInContinueUrl('http://localhost:3002/blog/a-post?tag=rust#comments')).toBe('http://localhost:3002/blog/a-post?tag=rust')
+    expect(signInContinueUrl('http://localhost:3002/blog/a-post?tag=rust#top')).toBe('http://localhost:3002/blog/a-post?tag=rust')
     expect(signInContinueUrl('https://blichstudio.com/privacy?apiKey=k&oobCode=old&mode=signIn&lang=en')).toBe('https://blichstudio.com/privacy')
     expect(signInContinueUrl('https://blichstudio.com/')).toBe('https://blichstudio.com/')
+  })
+})
+
+describe('coming back to the comments after a link sign-in', () => {
+  const LINK = { apiKey: 'key', oobCode: 'abc', mode: 'signIn', lang: 'en' }
+
+  it('carries the place as one query value, never as a fragment', () => {
+    expect(signInContinueUrl('http://localhost:3002/blog/a-post?tag=rust#comments'))
+      .toBe('http://localhost:3002/blog/a-post?tag=rust&readerAt=comments')
+    expect(signInContinueUrl('https://blichstudio.com/projects/a-game#comments'))
+      .toBe('https://blichstudio.com/projects/a-game?readerAt=comments')
+    // Asked again from the address an earlier link left: still one marker.
+    const again = new URL(signInContinueUrl('https://blichstudio.com/blog/a-post?readerAt=comments&oobCode=old&mode=signIn#comments'))
+    expect(again.searchParams.getAll(SIGN_IN_PLACE_PARAMETER)).toEqual(['comments'])
+    expect(again.hash).toBe('')
+    expect(again.searchParams.has('oobCode')).toBe(false)
+  })
+
+  it('carries no place when the link is not asked from the comments', () => {
+    for (const href of [
+      'https://blichstudio.com/blog/a-post',
+      'https://blichstudio.com/blog/a-post#top',
+      'https://blichstudio.com/blog/a-post#comments-2',
+      // A marker left in the address is not a place the reader is at now.
+      'https://blichstudio.com/blog/a-post?readerAt=comments',
+      'https://blichstudio.com/blog/a-post?readerAt=comments#top',
+    ]) {
+      expect(new URL(signInContinueUrl(href)).searchParams.has(SIGN_IN_PLACE_PARAMETER), href).toBe(false)
+    }
+  })
+
+  it('is not a sign-in link, and does not hide one', () => {
+    expect(isReaderSignInLink({ readerAt: 'comments' })).toBe(false)
+    expect(isReaderSignInLink({ readerAt: 'comments', mode: 'signIn' })).toBe(false)
+    expect(isReaderSignInLink({ readerAt: 'signIn' })).toBe(false)
+    expect(isReaderSignInLink({ ...LINK, readerAt: 'comments' })).toBe(true)
+    expect(isReaderSignInLink({ ...LINK, readerAt: ['comments', 'x'] })).toBe(true)
+    // What the helpers know as Firebase's own is untouched by the marker's name.
+    expect(withoutSignInLink({ ...LINK, readerAt: 'comments' })).toEqual({ readerAt: 'comments' })
+  })
+
+  it('ends at the comments once the link is cleared, with the marker gone', () => {
+    expect(addressAfterSignInLink({ path: '/blog/a-post', query: { ...LINK, tag: 'rust', readerAt: 'comments' }, hash: '' }))
+      .toEqual({ path: '/blog/a-post', query: { tag: 'rust' }, hash: '#comments' })
+    expect(addressAfterSignInLink({ path: '/projects/a-game', query: { ...LINK, readerAt: ['comments'] }, hash: '#top' }))
+      .toEqual({ path: '/projects/a-game', query: {}, hash: '#comments' })
+  })
+
+  it('leaves the address as before when there is no place, and drops a marker it does not know', () => {
+    expect(addressAfterSignInLink({ path: '/blog/a-post', query: { ...LINK, tag: 'rust' }, hash: '#top' }))
+      .toEqual({ path: '/blog/a-post', query: { tag: 'rust' }, hash: '#top' })
+    expect(addressAfterSignInLink({ path: '/blog/a-post', query: { ...LINK, readerAt: 'https://evil.example/#x' }, hash: '' }))
+      .toEqual({ path: '/blog/a-post', query: {}, hash: '' })
+    expect(addressAfterSignInLink({ path: '/blog/a-post', query: { ...LINK, readerAt: null }, hash: '' }))
+      .toEqual({ path: '/blog/a-post', query: {}, hash: '' })
+  })
+
+  it('is cleared by the one function that clears a link, and keeps nothing in browser storage', () => {
+    const composable = source('app/composables/useReader.ts')
+    expect(composable).toMatch(/if \(!isReaderSignInLink\(current\.query\)\) return\s*void router\.replace\(addressAfterSignInLink\(current\)\)/)
+    const helpers = source('app/utils/reader-sign-in-link.ts')
+    expect(helpers.match(/setItem\(/g)).toHaveLength(1)
+    expect(helpers).toMatch(/setItem\(EMAIL_KEY/)
   })
 })
 

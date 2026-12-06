@@ -64,7 +64,6 @@ describe('public reads with a signed-in reader', () => {
       'server/api/content/index.get.ts',
       'server/api/content/[section]/[slug].get.ts',
       'server/api/editorial-comments/[section]/[id].get.ts',
-      'server/api/editorial-comments/[section]/[id].post.ts',
       'server/routes/feed.xml.get.ts',
       'server/routes/sitemap.xml.get.ts',
     ]
@@ -72,6 +71,57 @@ describe('public reads with a signed-in reader', () => {
       expect(readFileSync(path, 'utf8'), path)
         .not.toMatch(/readerGateway|heldReaderTokens|getCookie|parseCookies|getRequestHeaders?\b|getHeaders?\b|authorization|blich_/i)
     }
+  })
+
+  it('reads the comment list with the same gateway request whoever asks', async () => {
+    site = await startSite(routes, () => ({ data: { data: [], meta: { totalPages: 0 } } }))
+    const path = '/api/editorial-comments/articles/' + articleId + '?page=2'
+    await site.request(path)
+    await site.request(path, { headers: signedIn })
+    expect(site.calls.map(call => [call.method, call.url])).toEqual(Array(2).fill([
+      'GET',
+      'http://gateway.test/comments?articleId=' + articleId + '&status=approved&limit=20&page=2',
+    ]))
+  })
+
+  it('renders the comment list for everyone and everything about the reader only in the browser', () => {
+    // The list itself is server-rendered from the anonymous read.
+    const thread = readFileSync('app/components/CommentThread.vue', 'utf8')
+    expect(thread).toMatch(/await useFetch<CommentPage>\(endpoint/)
+    expect(thread).toMatch(/'\/api\/editorial-comments\/'/)
+    // Outside <ClientOnly> nothing knows the reader: no form, no prompt, no Reply, no "You".
+    for (const path of ['app/components/CommentThread.vue', 'app/components/CommentEntry.vue', 'app/pages/blog/[id].vue', 'app/pages/projects/[id].vue']) {
+      const outside = readFileSync(path, 'utf8').replace(/<ClientOnly>[\s\S]*?<\/ClientOnly>/g, '')
+      expect(outside, path).not.toMatch(/useReader|CommentComposer|CommentYou|CommentOwnActions|ReaderMenu|openSignIn|<form|<textarea|<button[^>]*>\s*(?:Edit|Delete|Save)|Sign in/)
+    }
+    // Edit and Delete exist in one component, which the server never renders.
+    const controls = />\s*(?:Edit|Delete|Save)\s*</
+    expect(readFileSync('app/components/CommentOwnActions.vue', 'utf8')).toMatch(controls)
+    for (const name of ['CommentThread', 'CommentEntry', 'CommentComposer', 'CommentYou']) {
+      expect(readFileSync('app/components/' + name + '.vue', 'utf8'), name).not.toMatch(controls)
+    }
+    // What the entry and the thread keep about a change starts empty and is set only by the reader's own action.
+    const entry = readFileSync('app/components/CommentEntry.vue', 'utf8')
+    expect(entry).toMatch(/const editing = ref\(false\)/)
+    expect(entry).toMatch(/const saved = ref<string>\(\)/)
+    expect(thread).toMatch(/const removed = ref<string\[\]>\(\[\]\)/)
+    expect(thread).toMatch(/const notice = ref\(''\)/)
+    // The components that do know the reader are used nowhere else.
+    for (const [component, users] of [
+      ['CommentComposer', ['app/components/CommentThread.vue']],
+      ['CommentYou', ['app/components/CommentEntry.vue']],
+      ['CommentOwnActions', ['app/components/CommentEntry.vue']],
+    ] as const) {
+      const found = ['CommentThread', 'CommentEntry', 'CommentComposer', 'CommentYou', 'CommentOwnActions']
+        .map(name => 'app/components/' + name + '.vue')
+        .filter(path => readFileSync(path, 'utf8').includes('<' + component))
+      expect(found, component).toEqual(users)
+    }
+    // Nothing about a comment in progress is written to browser storage.
+    for (const name of ['CommentThread', 'CommentEntry', 'CommentComposer', 'CommentYou', 'CommentOwnActions']) {
+      expect(readFileSync('app/components/' + name + '.vue', 'utf8'), name).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie/)
+    }
+    expect(readFileSync('app/utils/comment-posting.ts', 'utf8')).not.toMatch(/localStorage|sessionStorage|indexedDB|document\.cookie/)
   })
 
   it('never resolves the reader while rendering on the server', () => {

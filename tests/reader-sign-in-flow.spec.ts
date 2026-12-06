@@ -86,7 +86,7 @@ describe('signing in with an emailed link', () => {
     site.flow.open()
     await site.flow.sendLink('  ada@example.com ')
 
-    expect(site.firebase.sendLink.mock.calls).toEqual([[EMAIL, `${PAGE}?tag=rust`]])
+    expect(site.firebase.sendLink.mock.calls).toEqual([[EMAIL, `${PAGE}?tag=rust&readerAt=comments`]])
     expect(site.stored.email).toBe(EMAIL)
     expect(site.view.value).toBe('sent')
     expect(site.notice.value).toBeNull()

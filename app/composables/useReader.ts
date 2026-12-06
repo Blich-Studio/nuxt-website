@@ -7,11 +7,11 @@ import {
   type ReaderSignInView,
 } from '~/utils/reader-sign-in-flow'
 import {
+  addressAfterSignInLink,
   forgetSignInEmail,
   isReaderSignInLink,
   recallSignInEmail,
   rememberSignInEmail,
-  withoutSignInLink,
 } from '~/utils/reader-sign-in-link'
 
 type SignInModule = typeof import('~/utils/firebase-reader-sign-in')
@@ -61,6 +61,12 @@ export function useReader() {
     return request
   }
 
+  /** Asks the session route again, for example when the tab is shown again or a post was refused. */
+  function reload(): Promise<void> {
+    loaded = undefined
+    return load()
+  }
+
   /** Fetches the sign-in code and creates the Firebase instance ahead of the click. */
   function prepareSignIn(): Promise<ReaderSignIn | undefined> {
     const webConfig = firebaseConfig.value
@@ -97,11 +103,11 @@ export function useReader() {
     await load()
   }
 
-  /** Removes what Firebase added to the address, keeping the rest of it. */
+  /** Removes what Firebase added to the address; a link asked from the comments ends there. */
   function clearLinkFromAddress(): void {
     const current = router.currentRoute.value
     if (!isReaderSignInLink(current.query)) return
-    void router.replace({ path: current.path, query: withoutSignInLink(current.query), hash: current.hash })
+    void router.replace(addressAfterSignInLink(current))
   }
 
   // Note: the steps themselves live in `reader-sign-in-flow.ts`, where they are
@@ -139,6 +145,7 @@ export function useReader() {
     notice,
     busy,
     load,
+    reload,
     openSignIn: steps.open,
     chooseAgain: steps.chooseAgain,
     abandonSignIn: steps.abandon,
