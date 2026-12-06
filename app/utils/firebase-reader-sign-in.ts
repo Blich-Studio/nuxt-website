@@ -45,8 +45,8 @@ let instances = 0
 /**
  * Creates the Firebase app and auth instance ahead of the click, when the
  * sign-in dialog opens, so the popup resolver can finish its own start-up
- * first and the click can open the window at once. Nothing is kept in browser
- * storage: persistence is in memory and `close` deletes the app.
+ * first and the click can open the window at once. No token or identity is
+ * kept in browser storage: persistence is in memory and `close` deletes the app.
  */
 export function openReaderSignIn(config: FirebaseWebConfig): ReaderSignIn {
   const app = initializeApp(config, 'reader-sign-in-' + ++instances)
@@ -70,12 +70,11 @@ export function openReaderSignIn(config: FirebaseWebConfig): ReaderSignIn {
     async close() {
       await signOut(auth).catch(() => undefined)
       await deleteApp(app).catch(() => undefined)
-      // The SDK keeps a usage record (no token, no identity) in IndexedDB; drop it too.
-      try {
-        indexedDB.deleteDatabase('firebase-heartbeat-database')
-      } catch {
-        // Storage may be unavailable; there is then nothing to remove.
-      }
+      // The SDK keeps a usage record (no token, no identity) in the IndexedDB
+      // database "firebase-heartbeat-database". Leave it alone: deleting it
+      // while another tab, or the SDK in this tab, still has it open leaves
+      // the deletion pending, and every later Firebase request in this
+      // browser then waits on it until it fails with a network error.
     },
   }
 }
