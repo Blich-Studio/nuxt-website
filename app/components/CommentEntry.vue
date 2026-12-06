@@ -2,8 +2,25 @@
 import type { PublicComment } from '~/types/comment'
 
 // One comment or reply, as the anonymous list gives it: name, avatar or initial,
-// the staff marker, date and plain text. Rendered on the server.
-const props = defineProps<{ comment: PublicComment }>()
+// the staff marker, date and plain text. Rendered on the server. Edit and Delete
+// for the reader's own comment appear in the browser only, inside <ClientOnly>.
+const props = defineProps<{
+  comment: PublicComment
+  /** A top-level comment with replies under it. */
+  hasReplies?: boolean
+  /** Reads the anonymous list again after an edit or a delete. */
+  reload: () => Promise<void>
+  /** Tells the thread that this comment left the page, and why. */
+  announceRemoval: (message: string) => void
+  /** Says something in the thread's status line; the comment stays. */
+  announce: (message: string) => void
+}>()
+// Set only by the reader's own actions in the browser: never on the server.
+const editing = ref(false)
+/** Text the reader just saved, shown at once; the list's own text takes over when it changes. */
+const saved = ref<string>()
+const text = computed(() => saved.value ?? props.comment.content)
+watch(() => props.comment.content, () => { saved.value = undefined })
 const failed = ref(false)
 const image = ref<HTMLImageElement>()
 // The avatar is the sign-in provider's address: loaded lazily, with no referrer.
@@ -37,7 +54,24 @@ onMounted(() => {
         <ClientOnly><CommentYou :author-id="comment.user.id" /></ClientOnly>
         <time :datetime="comment.createdAt">{{ editorialDate(comment.createdAt) }}</time>
       </p>
-      <p class="comment-text">{{ comment.content }}</p>
+      <p v-if="!editing" class="comment-text">{{ text }}</p>
+      <div class="comment-actions">
+        <!-- Reply, for a top-level comment: given by the thread, inside its own <ClientOnly>. -->
+        <slot name="actions" />
+        <ClientOnly>
+          <CommentOwnActions
+            v-model:editing="editing"
+            :comment-id="comment.id"
+            :author-id="comment.user.id"
+            :content="text"
+            :has-replies="!!hasReplies"
+            :reload="reload"
+            :announce-removal="announceRemoval"
+            :announce="announce"
+            @saved="saved = $event"
+          />
+        </ClientOnly>
+      </div>
     </div>
   </article>
 </template>

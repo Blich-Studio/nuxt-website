@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
-import { commentErrorCode, commentErrorMessage } from '../app/utils/comment-messages'
+import { commentChangeErrorCode, commentChangeErrorMessage, commentErrorCode, commentErrorMessage } from '../app/utils/comment-messages'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { composerView, postComment, type CommentDraft, type ComposerFacts } from '../app/utils/comment-posting'
+import { composerView, deleteComment, deleteQuestion, editComment, pageAfterChange, postComment, type CommentDraft, type ComposerFacts } from '../app/utils/comment-posting'
 
 // What the comment form does with a post: the steps, without a browser.
 
@@ -108,6 +108,187 @@ describe('posting a comment', () => {
     signedIn = true
     expect(await postComment(deps, draft)).toEqual({ ok: true, listStale: false })
     expect(deps.post.mock.calls).toEqual([[draft], [draft]])
+  })
+})
+
+describe("changing one's own comment", () => {
+  const SAVE_FAILED = 'Your changes could not be saved. Please try again.'
+  const DELETE_FAILED = 'Your comment could not be deleted. Please try again.'
+  const TOO_FAST = 'You’re making changes too fast. Wait a minute and try again.'
+  function changing(send: () => Promise<unknown> = async () => undefined) {
+    return {
+      patch: vi.fn((_body: { content: string }) => send()),
+      remove: vi.fn(send),
+      reloadList: vi.fn(async () => undefined),
+      recheckSession: vi.fn(async () => undefined),
+    }
+  }
+  const failing = (error: unknown) => changing(async () => { throw error })
+
+  it('saves the trimmed text and reads the list again', async () => {
+    const deps = changing()
+    expect(await editComment(deps, { content: '  Corrected words \n' })).toEqual({ ok: true, listStale: false })
+    expect(deps.patch.mock.calls).toEqual([[{ content: 'Corrected words' }]])
+    expect(deps.reloadList).toHaveBeenCalledTimes(1)
+    expect(deps.recheckSession).not.toHaveBeenCalled()
+    expect(deps.remove).not.toHaveBeenCalled()
+  })
+
+  it('deletes and reads the list again', async () => {
+    const deps = changing()
+    expect(await deleteComment(deps)).toEqual({ ok: true, listStale: false })
+    expect(deps.remove).toHaveBeenCalledTimes(1)
+    expect(deps.reloadList).toHaveBeenCalledTimes(1)
+    expect(deps.patch).not.toHaveBeenCalled()
+  })
+
+  it('still counts as done when the list cannot be read again', async () => {
+    const deps = changing()
+    deps.reloadList.mockRejectedValue(new Error('list down'))
+    expect(await editComment(deps, { content: 'Stored' })).toEqual({ ok: true, listStale: true })
+    expect(await deleteComment(deps)).toEqual({ ok: true, listStale: true })
+  })
+
+  it.each([[''], ['   \n'], ['x'.repeat(3001)]])('does not send text that cannot be a comment (%#)', async content => {
+    const deps = changing()
+    expect(await editComment(deps, { content })).toEqual({
+      ok: false, code: 'COMMENT_INVALID', message: 'Write a comment of up to 3000 characters.', signedOut: false, gone: false, listStale: false,
+    })
+    expect(deps.patch).not.toHaveBeenCalled()
+    expect(deps.reloadList).not.toHaveBeenCalled()
+  })
+
+  it('sends exactly 3000 characters', async () => {
+    expect((await editComment(changing(), { content: 'x'.repeat(3000) })).ok).toBe(true)
+  })
+
+  it('says a comment that is gone is no longer there, and reads the list again', async () => {
+    const error = routeError(404, 'COMMENT_NOT_FOUND')
+    const edit = failing(error)
+    expect(await editComment(edit, { content: 'Too late' })).toEqual({
+      ok: false, code: 'COMMENT_NOT_FOUND', message: 'This comment is no longer there, so your changes weren’t saved.', signedOut: false, gone: true, listStale: false,
+    })
+    expect(edit.reloadList).toHaveBeenCalledTimes(1)
+    expect(edit.recheckSession).not.toHaveBeenCalled()
+
+    const remove = failing(error)
+    remove.reloadList.mockRejectedValueOnce(new Error('list down'))
+    expect(await deleteComment(remove)).toEqual({
+      ok: false, code: 'COMMENT_NOT_FOUND', message: 'This comment is no longer there.', signedOut: false, gone: true, listStale: true,
+    })
+  })
+
+  it.each([[routeError(401, 'READER_SIGNED_OUT')], [routeError(401)]])(
+    'tells a reader whose session ended, asks the session route again, and reloads nothing (%#)',
+    async error => {
+      const edit = failing(error)
+      expect(await editComment(edit, { content: 'Written while signed out' })).toEqual({
+        ok: false,
+        code: 'READER_SIGNED_OUT',
+        message: 'You’ve been signed out, so your changes weren’t saved. Sign in again to save them. Your text is still here.',
+        signedOut: true,
+        gone: false,
+        listStale: false,
+      })
+      expect(edit.recheckSession).toHaveBeenCalledTimes(1)
+      expect(edit.reloadList).not.toHaveBeenCalled()
+
+      const remove = failing(error)
+      remove.recheckSession.mockRejectedValueOnce(new Error('offline'))
+      expect(await deleteComment(remove)).toMatchObject({
+        ok: false,
+        message: 'You’ve been signed out, so the comment wasn’t deleted. Sign in again to delete it.',
+        signedOut: true,
+        gone: false,
+      })
+      expect(remove.reloadList).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each([
+    [routeError(429, 'READER_COMMENT_RATE_LIMITED'), TOO_FAST, TOO_FAST],
+    // The gateway's shared throttle answers 429 without a code: not this reader's limit.
+    [routeError(429), SAVE_FAILED, DELETE_FAILED],
+    [routeError(400, 'COMMENT_INVALID'), 'Write a comment of up to 3000 characters.', DELETE_FAILED],
+    [routeError(400, 'VALIDATION_ERROR'), 'Write a comment of up to 3000 characters.', DELETE_FAILED],
+    [routeError(500), SAVE_FAILED, DELETE_FAILED],
+    // A 404 without the code (a gateway that lacks the route) does not mean the comment is gone.
+    [routeError(404), SAVE_FAILED, DELETE_FAILED],
+    [routeError(404, 'SOMETHING_NEW'), SAVE_FAILED, DELETE_FAILED],
+    [routeError(503, 'READER_SESSION_UNAVAILABLE'), SAVE_FAILED, DELETE_FAILED],
+    [routeError(403), SAVE_FAILED, DELETE_FAILED],
+    [new TypeError('Failed to fetch'), SAVE_FAILED, DELETE_FAILED],
+  ])('says what happened in plain words and reloads nothing (%#)', async (error, saving, deleting) => {
+    for (const [outcome, message] of [
+      [await editComment(failing(error), { content: 'Kept text' }), saving],
+      [await deleteComment(failing(error)), deleting],
+    ] as const) {
+      expect(outcome).toMatchObject({ ok: false, message, signedOut: false, gone: false, listStale: false })
+      expect(message).not.toContain('gateway words')
+    }
+    const deps = failing(error)
+    await editComment(deps, { content: 'Kept text' })
+    await deleteComment(deps)
+    expect(deps.reloadList).not.toHaveBeenCalled()
+    expect(deps.recheckSession).not.toHaveBeenCalled()
+  })
+
+  it('can be saved again after signing in: the same text is sent', async () => {
+    let signedIn = false
+    const deps = changing(async () => {
+      if (!signedIn) throw routeError(401, 'READER_SIGNED_OUT')
+    })
+    const draft = { content: 'Edited before the session ended' }
+    expect((await editComment(deps, draft)).ok).toBe(false)
+    signedIn = true
+    expect(await editComment(deps, draft)).toEqual({ ok: true, listStale: false })
+    expect(deps.patch.mock.calls).toEqual([[draft], [draft]])
+  })
+
+  it('never shows a code it does not know, or a gateway message', () => {
+    for (const code of ['SOMETHING_NEW', undefined, 'toString', 'COMMENT_TARGET_NOT_FOUND']) {
+      expect(commentChangeErrorMessage('edit', code)).toBe(SAVE_FAILED)
+      expect(commentChangeErrorMessage('delete', code)).toBe(DELETE_FAILED)
+    }
+    expect(commentChangeErrorCode(routeError(404, 'SOMETHING_NEW'))).toBe('SOMETHING_NEW')
+    expect(commentChangeErrorCode(routeError(404))).toBeUndefined()
+    expect(commentChangeErrorCode(routeError(404, 'COMMENT_NOT_FOUND'))).toBe('COMMENT_NOT_FOUND')
+    expect(commentChangeErrorCode(routeError(500, 'SOMETHING_NEW'))).toBe('SOMETHING_NEW')
+    expect(commentChangeErrorCode(new Error('offline'))).toBeUndefined()
+    // A post that meets a 404 without a code is not told a comment is gone.
+    expect(commentErrorCode(routeError(404))).toBeUndefined()
+  })
+
+  it('asks before a delete, naming the replies when there are some', () => {
+    expect(deleteQuestion(false)).toBe('Delete this comment?')
+    expect(deleteQuestion(true)).toBe('Delete this comment and the replies under it?')
+  })
+
+  it('steps back a page only when a later page emptied', () => {
+    // Page 2 held one comment and it was deleted: the list shows page 1.
+    expect(pageAfterChange(2, 0, 1)).toBe(1)
+    expect(pageAfterChange(3, 0, 2)).toBe(2)
+    // Pages disappeared behind it as well: the last one that exists.
+    expect(pageAfterChange(5, 0, 2)).toBe(2)
+    expect(pageAfterChange(2, 0, 0)).toBe(1)
+    // Still something on the page, or already on the first: stay.
+    expect(pageAfterChange(2, 3, 2)).toBe(2)
+    expect(pageAfterChange(1, 0, 0)).toBe(1)
+    expect(pageAfterChange(1, 5, 1)).toBe(1)
+  })
+
+  it('is wired to the page: the thread rereads and steps back, the actions call the two routes', () => {
+    const read = (name: string) => readFileSync(join(import.meta.dirname, '..', 'app/components/' + name + '.vue'), 'utf8')
+    const thread = read('CommentThread')
+    expect(thread).toMatch(/pageAfterChange\(page\.value, data\.value\?\.data\.length \?\? 0, data\.value\?\.meta\.totalPages \?\? 0\)/)
+    expect(thread).toMatch(/:reload="reloadAfterChange"/)
+    const actions = read('CommentOwnActions')
+    expect(actions).toMatch(/'\/api\/reader\/comments\/' \+ props\.commentId/)
+    expect(actions).toMatch(/editComment\(\{\s*patch: body => \$fetch\(route\.value, \{ method: 'PATCH', body \}\)/)
+    expect(actions).toMatch(/deleteComment\(\{\s*remove: \(\) => \$fetch\(route\.value, \{ method: 'DELETE' \}\)/)
+    // Offered only on the reader's own comment, and the question comes from the core.
+    expect(actions).toMatch(/const mine = computed\(\(\) => reader\.value\?\.id === props\.authorId\)/)
+    expect(actions).toMatch(/const question = computed\(\(\) => deleteQuestion\(props\.hasReplies\)\)/)
   })
 })
 

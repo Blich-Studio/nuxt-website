@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import type { CommentPage } from '~/types/comment'
+import { pageAfterChange } from '~/utils/comment-posting'
 
 // The comments under an article or project. The list is an anonymous read,
 // rendered on the server and the same for every visitor. Everything that
-// depends on who is signed in (the form, the sign-in prompt, Reply, "You")
-// lives in child components inside <ClientOnly> and appears after load.
+// depends on who is signed in (the form, the sign-in prompt, Reply, "You",
+// Edit and Delete) lives in child components inside <ClientOnly> and appears
+// after load.
 const props = defineProps<{ id: string; section: 'articles' | 'projects' }>()
 const endpoint = computed(() => '/api/editorial-comments/' + props.section + '/' + props.id)
 const page = ref(1)
@@ -14,10 +16,45 @@ const replyingTo = ref<string | null>(null)
 
 /** Reads the list again after a post: a new comment is first on page one, a reply stays on this page. */
 async function reload(kind: 'comment' | 'reply'): Promise<void> {
+  notice.value = ''
   if (kind === 'comment') page.value = 1
   await refresh()
   if (error.value) throw error.value
 }
+
+/** Reads this page again after an edit or a delete; when the page emptied, shows the one before. */
+async function reloadAfterChange(): Promise<void> {
+  // An earlier notice is over; the one for this change is set after the list is read.
+  notice.value = ''
+  await refresh()
+  if (error.value) throw error.value
+  const next = pageAfterChange(page.value, data.value?.data.length ?? 0, data.value?.meta.totalPages ?? 0)
+  if (next === page.value) return
+  page.value = next
+  await refresh()
+  if (error.value) throw error.value
+}
+
+// Comments the reader deleted, or that turned out to be gone. They leave the
+// page at once, also when the list could not be read again. Filled only by the
+// reader's own actions in the browser, so the server-rendered list is untouched.
+const removed = ref<string[]>([])
+const entries = computed(() => (data.value?.data ?? [])
+  .filter(entry => !removed.value.includes(entry.id))
+  .map(entry => ({ ...entry, replies: entry.replies?.filter(reply => !removed.value.includes(reply.id)) })))
+/** What just happened to a comment that is no longer on the page. Focus goes here, not to the top. */
+const notice = ref('')
+const noticeLine = ref<HTMLElement>()
+async function announce(message: string): Promise<void> {
+  notice.value = message
+  await nextTick()
+  noticeLine.value?.focus()
+}
+function onRemoved(id: string, message: string): Promise<void> {
+  removed.value = [...removed.value, id]
+  return announce(message)
+}
+watch(page, () => { notice.value = '' })
 </script>
 <template>
   <section class="studio-section comments" aria-labelledby="comment-heading">
@@ -25,27 +62,42 @@ async function reload(kind: 'comment' | 'reply'): Promise<void> {
     <ClientOnly>
       <CommentComposer :section="section" :target-id="id" :reload="reload" />
     </ClientOnly>
+    <p v-if="notice" ref="noticeLine" class="comment-message" role="status" tabindex="-1">{{ notice }}</p>
     <p v-if="error">Comments are temporarily unavailable.</p>
-    <p v-else-if="data && !data.data.length && page === 1" class="comment-note">No comments yet.</p>
-    <ol v-if="data?.data.length" class="comment-list">
-      <li v-for="entry in data.data" :key="entry.id" class="comment">
-        <CommentEntry :comment="entry" />
+    <p v-else-if="data && !entries.length && page === 1" class="comment-note">No comments yet.</p>
+    <ol v-if="entries.length" class="comment-list">
+      <li v-for="entry in entries" :key="entry.id" class="comment">
+        <CommentEntry
+          :comment="entry"
+          :has-replies="!!entry.replies?.length"
+          :reload="reloadAfterChange"
+          :announce-removal="message => onRemoved(entry.id, message)"
+          :announce="announce"
+        >
+          <template #actions>
+            <ClientOnly>
+              <CommentComposer
+                :section="section"
+                :target-id="id"
+                :parent-id="entry.id"
+                :open="replyingTo === entry.id"
+                :reload="reload"
+                @open="replyingTo = entry.id"
+                @close="replyingTo = null"
+              />
+            </ClientOnly>
+          </template>
+        </CommentEntry>
         <ol v-if="entry.replies?.length" class="comment-list comment-replies">
           <li v-for="reply in entry.replies" :key="reply.id" class="reply">
-            <CommentEntry :comment="reply" />
+            <CommentEntry
+              :comment="reply"
+              :reload="reloadAfterChange"
+              :announce-removal="message => onRemoved(reply.id, message)"
+              :announce="announce"
+            />
           </li>
         </ol>
-        <ClientOnly>
-          <CommentComposer
-            :section="section"
-            :target-id="id"
-            :parent-id="entry.id"
-            :open="replyingTo === entry.id"
-            :reload="reload"
-            @open="replyingTo = entry.id"
-            @close="replyingTo = null"
-          />
-        </ClientOnly>
       </li>
     </ol>
     <nav v-if="page > 1 || (data?.meta.totalPages || 0) > page" aria-label="Comments pages" class="hero-actions">
@@ -78,8 +130,27 @@ async function reload(kind: 'comment' | 'reply'): Promise<void> {
 .comment-staff { border-color: var(--primary); color: var(--primary); }
 .comment-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .comment-composer { margin-block: 1rem; }
-.comment-composer-reply { margin: .5rem 0 0 calc(36px + .75rem); }
-.comment-reply-button { min-height: 44px; font-size: .9em; }
+/* One quiet row under a comment: Reply, then Edit and Delete on the reader's own. */
+.comment-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.1rem; margin-top: .15rem; }
+.comment-actions > .comment-composer { margin: 0; }
+.comment-own > .hero-actions { gap: 0 1.1rem; }
+.comment-reply-button, .comment-own-button {
+  min-height: 32px; padding: 0; font-size: .85rem; color: var(--muted-foreground); text-decoration: none;
+}
+.comment-reply-button:hover, .comment-own-button:hover,
+.comment-reply-button:focus-visible, .comment-own-button:focus-visible {
+  color: var(--foreground); text-decoration: underline;
+}
+@media (pointer: coarse) {
+  .comment-reply-button, .comment-own-button { min-height: 44px; }
+}
+/* An open form, a question or a message takes the whole row. */
+.comment-actions > .comment-composer:has(form, .comment-message) { flex: 1 0 100%; order: 1; margin-top: .5rem; }
+.comment-own:has(form, .comment-confirm, .comment-message, .comment-note) { flex: 1 0 100%; }
+.comment-actions:has(.comment-own form, .comment-confirm) .comment-reply-button { display: none; }
+.comment-own .comment-form { margin-top: .25rem; }
+.comment-confirm p { margin: .5rem 0 .25rem; }
+.comment-confirm .comment-own-button { color: inherit; text-decoration: underline; }
 .comment-form { display: grid; gap: .6rem; }
 .comment-form textarea {
   width: 100%; background: var(--background); color: inherit; border: 1px solid var(--border);
@@ -92,6 +163,5 @@ async function reload(kind: 'comment' | 'reply'): Promise<void> {
 .comment-message[role="alert"] { font-weight: 600; }
 @media (max-width: 420px) {
   .comments .comment-replies { margin-left: .25rem; padding-left: .75rem; }
-  .comment-composer-reply { margin-left: 0; }
 }
 </style>
